@@ -1,7 +1,9 @@
 package shell
 
 import (
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -44,4 +46,29 @@ func findExecutable(name string) (string, bool) {
 	}
 
 	return "", false
+}
+
+// runExternal finds and executes an external command.
+// Returns (found, exitCode).
+func (s *Shell) runExternal(name string, args []string, in io.Reader, out, errOut io.Writer) (bool, int) {
+	fullPath, ok := findExecutable(name)
+	if !ok {
+		return false, 127
+	}
+
+	cmd := exec.Command(fullPath, args...)
+	cmd.Args[0] = name
+	if f, ok := in.(*os.File); ok {
+		cmd.Stdin = f
+	}
+	cmd.Stdout = out
+	cmd.Stderr = errOut
+
+	if err := cmd.Run(); err != nil {
+		if exitErr, ok := err.(*exec.ExitError); ok {
+			return true, exitErr.ExitCode()
+		}
+		return true, 1
+	}
+	return true, 0
 }

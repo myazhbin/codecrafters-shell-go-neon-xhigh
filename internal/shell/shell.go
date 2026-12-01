@@ -65,5 +65,9 @@ func (s *Shell) evalLine(line string) {
 		return
 	}
 
+	if found, _ := s.runExternal(cmd, args[1:], s.in, s.out, s.err); found {
+		return
+	}
+
 	fmt.Fprintf(s.out, "%s: command not found\n", cmd)
 }

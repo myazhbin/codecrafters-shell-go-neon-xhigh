@@ -137,7 +137,6 @@ func TestTypeLocateExecutables(t *testing.T) {
 	dir2 := t.TempDir()
 	missingDir := filepath.Join(t.TempDir(), "does_not_exist")
 
-	// Non-executable file in dir1, executable file with same name in dir2
 	nonExec := filepath.Join(dir1, "mytool")
 	if err := os.WriteFile(nonExec, []byte("#!/bin/sh\n"), 0644); err != nil {
 		t.Fatal(err)
@@ -147,13 +146,11 @@ func TestTypeLocateExecutables(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Executable named "echo" should still report as shell builtin
 	echoExec := filepath.Join(dir1, "echo")
 	if err := os.WriteFile(echoExec, []byte("#!/bin/sh\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
 
-	// Non-executable only
 	nonExecOnly := filepath.Join(dir1, "noexec")
 	if err := os.WriteFile(nonExecOnly, []byte("text"), 0644); err != nil {
 		t.Fatal(err)
@@ -174,5 +171,24 @@ func TestTypeLocateExecutables(t *testing.T) {
 	}
 	if out != expected {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
+
+func TestRunExternalProgram(t *testing.T) {
+	dir := t.TempDir()
+	scriptPath := filepath.Join(dir, "my_echo_prog")
+	script := "#!/bin/sh\nprintf 'args:%s|%s\\n' \"$1\" \"$2\"\n"
+	if err := os.WriteFile(scriptPath, []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	out, errOut, code := runShell(t, "my_echo_prog hello world\nmissing_prog\nexit\n")
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expected := "$ args:hello|world\n$ missing_prog: command not found\n$ "
+	if out != expected {
+		t.Fatalf("expected %q, got %q", expected, out)
 	}
 }
