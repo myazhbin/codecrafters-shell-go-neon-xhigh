@@ -155,3 +155,32 @@ func TestPartialCompletions(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestFileCompletion(t *testing.T) {
+	origWd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(origWd) }()
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "readme.txt"), []byte("hi\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "hello_world.py"), []byte("print(1)\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "cat re\t\nxyz hello\t\nexit\n"
+	out, _, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expected := "$ cat readme.txt \nhi\n$ xyz hello_world.py \n$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}

@@ -8,6 +8,11 @@ import (
 	"strings"
 )
 
+type completionMatch struct {
+	name  string // basename or command name
+	isDir bool
+}
+
 func longestCommonPrefix(items []string) string {
 	if len(items) == 0 {
 		return ""
@@ -59,15 +64,107 @@ func (s *Shell) commandMatches(prefix string) []string {
 	return matches
 }
 
+func fileMatches(arg string) (dirPrefix string, basePrefix string, matches []completionMatch) {
+	slash := strings.LastIndexByte(arg, '/')
+	searchDir := "."
+	if slash != -1 {
+		dirPrefix = arg[:slash+1]
+		basePrefix = arg[slash+1:]
+		searchDir = dirPrefix
+	} else {
+		basePrefix = arg
+	}
+
+	entries, err := os.ReadDir(searchDir)
+	if err != nil {
+		return dirPrefix, basePrefix, nil
+	}
+
+	for _, entry := range entries {
+		name := entry.Name()
+		if strings.HasPrefix(name, ".") && !strings.HasPrefix(basePrefix, ".") {
+			continue
+		}
+		if !strings.HasPrefix(name, basePrefix) {
+			continue
+		}
+		isDir := entry.IsDir()
+		if !isDir {
+			if info, err := os.Stat(filepath.Join(searchDir, name)); err == nil && info.IsDir() {
+				isDir = true
+			}
+		}
+		matches = append(matches, completionMatch{name: name, isDir: isDir})
+	}
+
+	sort.Slice(matches, func(i, j int) bool {
+		return matches[i].name < matches[j].name
+	})
+	return dirPrefix, basePrefix, matches
+}
+
 func (s *Shell) handleTab(buf []byte, tabCount int) ([]byte, int) {
 	line := string(buf)
-	if strings.ContainsAny(line, " \t") {
+	lastSpace := strings.LastIndexAny(line, " \t")
+
+	if lastSpace == -1 {
+		// Command completion (first word)
+		prefix := line
+		matches := s.commandMatches(prefix)
+		return s.applySimpleCompletions(buf, prefix, matches, tabCount)
+	}
+
+	// Argument (filename) completion
+	arg := line[lastSpace+1:]
+	_, basePrefix, matches := fileMatches(arg)
+
+	if len(matches) == 0 {
+		fmt.Fprint(s.out, "\x07")
 		return buf, 0
 	}
 
-	prefix := line
-	matches := s.commandMatches(prefix)
+	if len(matches) == 1 {
+		m := matches[0]
+		suffix := m.name[len(basePrefix):]
+		if m.isDir {
+			suffix += "/"
+		} else {
+			suffix += " "
+		}
+		buf = append(buf, suffix...)
+		fmt.Fprint(s.out, suffix)
+		return buf, 0
+	}
 
+	names := make([]string, len(matches))
+	display := make([]string, len(matches))
+	for i, m := range matches {
+		names[i] = m.name
+		if m.isDir {
+			display[i] = m.name + "/"
+		} else {
+			display[i] = m.name
+		}
+	}
+
+	lcp := longestCommonPrefix(names)
+	if len(lcp) > len(basePrefix) {
+		suffix := lcp[len(basePrefix):]
+		buf = append(buf, suffix...)
+		fmt.Fprint(s.out, suffix)
+		return buf, 0
+	}
+
+	if tabCount == 1 {
+		fmt.Fprint(s.out, "\x07")
+		return buf, tabCount
+	}
+
+	fmt.Fprintf(s.out, "\n%s\n$ %s", strings.Join(display, "  "), string(buf))
+	return buf, 0
+}
+
+func (s *Shell) applySimpleCompletions(buf []byte, prefix string, matches []string, tabCount int) ([]byte, int) {
 	if len(matches) == 0 {
 		fmt.Fprint(s.out, "\x07")
 		return buf, 0
