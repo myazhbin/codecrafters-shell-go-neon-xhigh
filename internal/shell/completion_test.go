@@ -295,3 +295,37 @@ func TestMultipleFileMatches(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestPartialFileCompletions(t *testing.T) {
+	origWd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(origWd) }()
+
+	dir := t.TempDir()
+	for _, d := range []string{"xyz_foo", "xyz_foo_bar", "xyz_foo_bar_baz"} {
+		if err := os.Mkdir(filepath.Join(dir, d), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "readme.txt"), []byte("a"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "report.txt"), []byte("b"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "echo xyz_\t_\t_\t\necho r\ta\t\nexit\n"
+	out, _, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expected := "$ echo xyz_foo_bar_baz/\nxyz_foo_bar_baz/\n$ echo readme.txt \nreadme.txt\n$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
