@@ -20,6 +20,7 @@ func (s *Shell) initBuiltins() {
 		"pwd":      builtinPwd,
 		"cd":       builtinCd,
 		"complete": builtinComplete,
+		"jobs":     builtinJobs,
 	}
 }
 
