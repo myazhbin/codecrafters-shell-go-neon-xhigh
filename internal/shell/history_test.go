@@ -74,3 +74,23 @@ func TestHistoryUpArrowNavigation(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestHistoryDownArrowNavigation(t *testing.T) {
+	// Navigate up twice, down once, down again to restore saved draft, and extra down is no-op
+	input := "echo hello\necho world\necho partial\x1b[A\x1b[A\x1b[B\x1b[B\x1b[B\nexit\n"
+	out, errOut, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expected := "$ echo hello\nhello\n" +
+		"$ echo world\nworld\n" +
+		"$ echo partial" +
+		"\r\x1b[K$ echo world" +
+		"\r\x1b[K$ echo hello" +
+		"\r\x1b[K$ echo world" +
+		"\r\x1b[K$ echo partial\npartial\n" +
+		"$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
