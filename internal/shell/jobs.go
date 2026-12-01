@@ -102,13 +102,16 @@ func builtinJobs(s *Shell, args []string, out, errOut io.Writer) int {
 	defer s.jobsMu.Unlock()
 
 	total := len(s.jobs)
+	remaining := make([]*Job, 0, total)
 	for i, job := range s.jobs {
 		marker := jobMarker(i, total)
 		if job.Done {
 			fmt.Fprint(out, formatJobLine(job, marker, "Done", false))
 		} else {
 			fmt.Fprint(out, formatJobLine(job, marker, "Running", true))
+			remaining = append(remaining, job)
 		}
 	}
+	s.jobs = remaining
 	return 0
 }

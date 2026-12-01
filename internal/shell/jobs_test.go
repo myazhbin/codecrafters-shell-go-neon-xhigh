@@ -150,3 +150,22 @@ func TestListMultipleJobs(t *testing.T) {
 		<-j.doneCh
 	}
 }
+
+func TestReapOneJob(t *testing.T) {
+	var out, errOut syncBuffer
+	s := New(strings.NewReader("sleep 0.1 &\njobs\nsleep 0.2\njobs\njobs\nexit\n"), &out, &errOut)
+	code := s.Run()
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut.String())
+	}
+
+	got := out.String()
+	runningLine := "[1]+  Running                 sleep 0.1 &\n"
+	doneLine := "[1]+  Done                    sleep 0.1\n"
+	if !strings.Contains(got, runningLine) {
+		t.Fatalf("expected running line %q in %q", runningLine, got)
+	}
+	if strings.Count(got, doneLine) != 1 {
+		t.Fatalf("expected done line %q exactly once in %q", doneLine, got)
+	}
+}
