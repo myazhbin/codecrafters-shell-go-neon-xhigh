@@ -94,3 +94,23 @@ func TestHistoryDownArrowNavigation(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestHistoryExecuteRecalled(t *testing.T) {
+	input := "echo hello\necho world\n\x1b[A\x1b[A\x1b[B\nhistory\nexit\n"
+	out, errOut, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expected := "$ echo hello\nhello\n" +
+		"$ echo world\nworld\n" +
+		"$ \r\x1b[K$ echo world\r\x1b[K$ echo hello\r\x1b[K$ echo world\nworld\n" +
+		"$ history\n" +
+		"    1  echo hello\n" +
+		"    2  echo world\n" +
+		"    3  echo world\n" +
+		"    4  history\n" +
+		"$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
