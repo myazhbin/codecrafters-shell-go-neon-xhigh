@@ -1,6 +1,10 @@
 package shell
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestDeclareBuiltinRegistered(t *testing.T) {
 	out, errOut, code := runShell(t, "type declare\nexit\n")
@@ -75,5 +79,37 @@ func TestDeclareValidateVariableNames(t *testing.T) {
 		"declare: 23: not found\n"
 	if errOut != expectedErr {
 		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
+	}
+}
+
+func TestExpandSimpleVariables(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "arg_printer")
+	body := "#!/bin/sh\necho \"argc=$#\"\ni=1\nfor a in \"$@\"; do\n  echo \"arg$i=$a\"\n  i=$((i+1))\ndone\n"
+	if err := os.WriteFile(script, []byte(body), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	input := "declare Variable_1=Value_1\n" +
+		"declare Variable_2=Value2\n" +
+		"echo $Variable_1 $Variable_2\n" +
+		"arg_printer $Variable_1 $Variable_2\n" +
+		"echo '$Variable_1' \"$Variable_1\" \\$Variable_1 \"\\$Variable_1\"\n" +
+		"echo pre-$Variable_1/post\n" +
+		"declare -p Variable_1\n" +
+		"exit\n"
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expected := "$ $ $ Value_1 Value2\n" +
+		"$ argc=2\narg1=Value_1\narg2=Value2\n" +
+		"$ $Variable_1 Value_1 $Variable_1 $Variable_1\n" +
+		"$ pre-Value_1/post\n" +
+		"$ declare -- Variable_1=\"Value_1\"\n" +
+		"$ "
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }

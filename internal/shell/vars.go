@@ -3,6 +3,7 @@ package shell
 import (
 	"fmt"
 	"io"
+	"os"
 	"sort"
 	"strings"
 )
@@ -10,6 +11,13 @@ import (
 type shellVar struct {
 	value    string
 	hasValue bool
+}
+
+func (s *Shell) lookupVar(name string) (string, bool) {
+	if v, ok := s.vars[name]; ok && v.hasValue {
+		return v.value, true
+	}
+	return os.LookupEnv(name)
 }
 
 func isValidVarName(name string) bool {

@@ -38,8 +38,33 @@ type Pipeline struct {
 	Background bool
 }
 
+func isVarStart(ch byte) bool {
+	return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_'
+}
+
+func isVarCont(ch byte) bool {
+	return isVarStart(ch) || (ch >= '0' && ch <= '9')
+}
+
+// scanSimpleVar parses a $NAME identifier starting at start (the byte after '$').
+// Returns the variable name and the index immediately after the name.
+func scanSimpleVar(line string, start int) (string, int) {
+	if start >= len(line) || !isVarStart(line[start]) {
+		return "", start
+	}
+	j := start + 1
+	for j < len(line) && isVarCont(line[j]) {
+		j++
+	}
+	return line[start:j], j
+}
+
 // tokenize splits a shell line into word and operator tokens while honoring quoting/escaping rules.
 func tokenize(line string) []token {
+	return tokenizeWithLookup(line, nil)
+}
+
+func tokenizeWithLookup(line string, lookup func(string) (string, bool)) []token {
 	var tokens []token
 	var cur strings.Builder
 	inToken := false
@@ -70,9 +95,17 @@ func tokenize(line string) []token {
 		if inDouble {
 			if ch == '"' {
 				inDouble = false
-			} else if ch == '\\' && i+1 < len(line) && (line[i+1] == '"' || line[i+1] == '\\') {
+			} else if ch == '\\' && i+1 < len(line) && (line[i+1] == '"' || line[i+1] == '\\' || line[i+1] == '$') {
 				i++
 				cur.WriteByte(line[i])
+			} else if ch == '$' && lookup != nil {
+				if name, nextIdx := scanSimpleVar(line, i+1); name != "" {
+					val, _ := lookup(name)
+					cur.WriteString(val)
+					i = nextIdx - 1
+				} else {
+					cur.WriteByte(ch)
+				}
 			} else {
 				cur.WriteByte(ch)
 			}
@@ -95,6 +128,26 @@ func tokenize(line string) []token {
 			inDouble = true
 			inToken = true
 			hasQuoteOrEscape = true
+		case '$':
+			if lookup != nil {
+				if name, nextIdx := scanSimpleVar(line, i+1); name != "" {
+					val, _ := lookup(name)
+					for k := 0; k < len(val); k++ {
+						vc := val[k]
+						if vc == ' ' || vc == '\t' || vc == '\n' {
+							flushWord()
+						} else {
+							cur.WriteByte(vc)
+							inToken = true
+							hasQuoteOrEscape = true
+						}
+					}
+					i = nextIdx - 1
+					continue
+				}
+			}
+			cur.WriteByte(ch)
+			inToken = true
 		case ' ', '\t':
 			flushWord()
 		case '>':
@@ -155,7 +208,13 @@ func parseCommandTokens(tokens []token) Command {
 
 // ParsePipeline parses a command line into a pipeline of commands.
 func ParsePipeline(line string) Pipeline {
-	tokens := tokenize(line)
+	return ParsePipelineWithLookup(line, nil)
+}
+
+// ParsePipelineWithLookup parses a command line into a pipeline of commands,
+// expanding variables using lookup when non-nil.
+func ParsePipelineWithLookup(line string, lookup func(string) (string, bool)) Pipeline {
+	tokens := tokenizeWithLookup(line, lookup)
 	var pl Pipeline
 	if len(tokens) > 0 && tokens[len(tokens)-1].kind == tokenAmp {
 		pl.Background = true

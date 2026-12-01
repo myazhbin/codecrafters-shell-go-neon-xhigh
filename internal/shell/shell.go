@@ -84,7 +84,7 @@ func (s *Shell) evalLine(line string) {
 	if strings.TrimSpace(line) != "" {
 		s.addHistory(line)
 	}
-	pl := ParsePipeline(line)
+	pl := ParsePipelineWithLookup(line, s.lookupVar)
 	if len(pl.Commands) == 0 {
 		return
 	}
