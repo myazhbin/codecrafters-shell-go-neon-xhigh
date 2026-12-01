@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -65,10 +66,18 @@ func builtinPwd(s *Shell, args []string, out, errOut io.Writer) int {
 }
 
 func builtinCd(s *Shell, args []string, out, errOut io.Writer) int {
+	var target string
 	if len(args) == 0 {
-		return 0
+		target = os.Getenv("HOME")
+	} else {
+		target = args[0]
+		if target == "~" {
+			target = os.Getenv("HOME")
+		} else if strings.HasPrefix(target, "~/") {
+			target = filepath.Join(os.Getenv("HOME"), target[2:])
+		}
 	}
-	target := args[0]
+
 	if err := os.Chdir(target); err != nil {
 		fmt.Fprintf(errOut, "cd: %s: No such file or directory\n", target)
 		return 1

@@ -276,3 +276,36 @@ func TestCdRelativePaths(t *testing.T) {
 		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
 	}
 }
+
+func TestCdHomeDirectory(t *testing.T) {
+	origWd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(origWd) }()
+
+	homeDir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	subDir := filepath.Join(homeDir, "sub")
+	if err := os.MkdirAll(subDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	otherDir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("HOME", homeDir)
+
+	input := "cd " + otherDir + "\npwd\ncd ~\npwd\ncd ~/sub\npwd\ncd\npwd\nexit\n"
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expectedOut := "$ $ " + otherDir + "\n$ $ " + homeDir + "\n$ $ " + subDir + "\n$ $ " + homeDir + "\n$ "
+	if out != expectedOut {
+		t.Fatalf("expected stdout %q, got %q", expectedOut, out)
+	}
+}
