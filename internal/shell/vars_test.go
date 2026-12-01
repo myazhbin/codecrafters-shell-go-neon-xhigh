@@ -113,3 +113,35 @@ func TestExpandSimpleVariables(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestExpandBracedVariables(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "arg_printer")
+	body := "#!/bin/sh\necho \"argc=$#\"\ni=1\nfor a in \"$@\"; do\n  echo \"arg$i=$a\"\n  i=$((i+1))\ndone\n"
+	if err := os.WriteFile(script, []byte(body), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	input := "declare Item=widget\n" +
+		"declare Foo1=Bar2\n" +
+		"declare Var1=foo\n" +
+		"declare Var2=bar\n" +
+		"echo ${Var1}end\n" +
+		"echo ${Var1}and${Var2}\n" +
+		"arg_printer stock_${Item}_id ${Foo1}\n" +
+		"echo \"in_${Item}_quotes\" '${Item}' \\${Item}\n" +
+		"exit\n"
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expected := "$ $ $ $ $ fooend\n" +
+		"$ fooandbar\n" +
+		"$ argc=2\narg1=stock_widget_id\narg2=Bar2\n" +
+		"$ in_widget_quotes ${Item} ${Item}\n" +
+		"$ "
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}

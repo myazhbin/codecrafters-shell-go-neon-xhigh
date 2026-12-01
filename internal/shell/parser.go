@@ -46,10 +46,24 @@ func isVarCont(ch byte) bool {
 	return isVarStart(ch) || (ch >= '0' && ch <= '9')
 }
 
-// scanSimpleVar parses a $NAME identifier starting at start (the byte after '$').
-// Returns the variable name and the index immediately after the name.
-func scanSimpleVar(line string, start int) (string, int) {
-	if start >= len(line) || !isVarStart(line[start]) {
+// scanVarRef parses a $NAME or ${NAME} reference starting at start (the byte after '$').
+// Returns the variable name and the index immediately after the reference.
+func scanVarRef(line string, start int) (string, int) {
+	if start >= len(line) {
+		return "", start
+	}
+	if line[start] == '{' {
+		closeRel := strings.IndexByte(line[start+1:], '}')
+		if closeRel == -1 {
+			return "", start
+		}
+		name := line[start+1 : start+1+closeRel]
+		if !isValidVarName(name) {
+			return "", start
+		}
+		return name, start + 1 + closeRel + 1
+	}
+	if !isVarStart(line[start]) {
 		return "", start
 	}
 	j := start + 1
@@ -99,7 +113,7 @@ func tokenizeWithLookup(line string, lookup func(string) (string, bool)) []token
 				i++
 				cur.WriteByte(line[i])
 			} else if ch == '$' && lookup != nil {
-				if name, nextIdx := scanSimpleVar(line, i+1); name != "" {
+				if name, nextIdx := scanVarRef(line, i+1); name != "" {
 					val, _ := lookup(name)
 					cur.WriteString(val)
 					i = nextIdx - 1
@@ -130,7 +144,7 @@ func tokenizeWithLookup(line string, lookup func(string) (string, bool)) []token
 			hasQuoteOrEscape = true
 		case '$':
 			if lookup != nil {
-				if name, nextIdx := scanSimpleVar(line, i+1); name != "" {
+				if name, nextIdx := scanVarRef(line, i+1); name != "" {
 					val, _ := lookup(name)
 					for k := 0; k < len(val); k++ {
 						vc := val[k]
