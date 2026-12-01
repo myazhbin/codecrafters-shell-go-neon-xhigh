@@ -169,3 +169,38 @@ func TestReapOneJob(t *testing.T) {
 		t.Fatalf("expected done line %q exactly once in %q", doneLine, got)
 	}
 }
+
+func TestReapMultipleJobs(t *testing.T) {
+	var out, errOut syncBuffer
+	input := "sleep 0.6 &\n" +
+		"sleep 0.05 &\n" +
+		"sleep 0.25 &\n" +
+		"sleep 0.12\n" +
+		"jobs\n" +
+		"sleep 0.2\n" +
+		"jobs\n" +
+		"jobs\n" +
+		"exit\n"
+	s := New(strings.NewReader(input), &out, &errOut)
+	code := s.Run()
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut.String())
+	}
+
+	got := out.String()
+	want1 := "[1]   Running                 sleep 0.6 &\n[2]-  Done                    sleep 0.05\n[3]+  Running                 sleep 0.25 &\n"
+	want2 := "[1]-  Running                 sleep 0.6 &\n[3]+  Done                    sleep 0.25\n"
+	want3 := "[1]+  Running                 sleep 0.6 &\n"
+	for _, want := range []string{want1, want2, want3} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("expected %q in stdout, got %q", want, got)
+		}
+	}
+
+	s.jobsMu.Lock()
+	jobs := append([]*Job(nil), s.jobs...)
+	s.jobsMu.Unlock()
+	for _, j := range jobs {
+		<-j.doneCh
+	}
+}
