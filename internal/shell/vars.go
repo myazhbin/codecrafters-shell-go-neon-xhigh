@@ -12,6 +12,27 @@ type shellVar struct {
 	hasValue bool
 }
 
+func isValidVarName(name string) bool {
+	if len(name) == 0 {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		ch := name[i]
+		isLetter := (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_'
+		isDigit := ch >= '0' && ch <= '9'
+		if i == 0 {
+			if !isLetter {
+				return false
+			}
+		} else {
+			if !isLetter && !isDigit {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func formatDeclareLine(name string, v shellVar) string {
 	if !v.hasValue {
 		return fmt.Sprintf("declare -- %s\n", name)
@@ -64,14 +85,25 @@ func builtinDeclare(s *Shell, args []string, out, errOut io.Writer) int {
 		return 0
 	}
 
+	exitCode := 0
 	for _, arg := range args {
 		if name, val, hasEq := strings.Cut(arg, "="); hasEq {
+			if !isValidVarName(name) {
+				fmt.Fprintf(errOut, "declare: `%s': not a valid identifier\n", arg)
+				exitCode = 1
+				continue
+			}
 			s.vars[name] = shellVar{value: val, hasValue: true}
 		} else {
+			if !isValidVarName(arg) {
+				fmt.Fprintf(errOut, "declare: `%s': not a valid identifier\n", arg)
+				exitCode = 1
+				continue
+			}
 			if _, exists := s.vars[arg]; !exists {
 				s.vars[arg] = shellVar{hasValue: false}
 			}
 		}
 	}
-	return 0
+	return exitCode
 }

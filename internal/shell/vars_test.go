@@ -52,3 +52,28 @@ func TestDeclareStoreAndDisplay(t *testing.T) {
 		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
 	}
 }
+
+func TestDeclareValidateVariableNames(t *testing.T) {
+	input := "declare 23=x\n" +
+		"declare foo-bar=1\n" +
+		"declare =empty\n" +
+		"declare _FOO_1=bar\n" +
+		"declare -p _FOO_1\n" +
+		"declare -p 23\n" +
+		"exit\n"
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expectedOut := "$ $ $ $ $ declare -- _FOO_1=\"bar\"\n$ $ "
+	if out != expectedOut {
+		t.Fatalf("expected stdout %q, got %q", expectedOut, out)
+	}
+	expectedErr := "declare: `23=x': not a valid identifier\n" +
+		"declare: `foo-bar=1': not a valid identifier\n" +
+		"declare: `=empty': not a valid identifier\n" +
+		"declare: 23: not found\n"
+	if errOut != expectedErr {
+		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
+	}
+}
