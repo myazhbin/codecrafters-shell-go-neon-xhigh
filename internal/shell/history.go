@@ -40,8 +40,29 @@ func (s *Shell) writeHistoryFile(path string) error {
 	return os.WriteFile(path, []byte(sb.String()), 0644)
 }
 
+func (s *Shell) appendHistoryFile(path string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	if s.historySavedIdx < len(s.history) {
+		var sb strings.Builder
+		for _, entry := range s.history[s.historySavedIdx:] {
+			sb.WriteString(entry)
+			sb.WriteByte('\n')
+		}
+		if _, err := f.WriteString(sb.String()); err != nil {
+			return err
+		}
+		s.historySavedIdx = len(s.history)
+	}
+	return nil
+}
+
 func builtinHistory(s *Shell, args []string, out, errOut io.Writer) int {
-	if len(args) > 0 && (args[0] == "-r" || args[0] == "-w") {
+	if len(args) > 0 && (args[0] == "-r" || args[0] == "-w" || args[0] == "-a") {
 		path := os.Getenv("HISTFILE")
 		if len(args) > 1 {
 			path = args[1]
@@ -50,10 +71,13 @@ func builtinHistory(s *Shell, args []string, out, errOut io.Writer) int {
 			return 0
 		}
 		var err error
-		if args[0] == "-r" {
+		switch args[0] {
+		case "-r":
 			err = s.readHistoryFile(path)
-		} else {
+		case "-w":
 			err = s.writeHistoryFile(path)
+		case "-a":
+			err = s.appendHistoryFile(path)
 		}
 		if err != nil {
 			fmt.Fprintf(errOut, "history: %s: %v\n", path, err)
