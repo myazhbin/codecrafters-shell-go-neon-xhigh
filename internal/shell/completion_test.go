@@ -243,3 +243,26 @@ func TestDirectoryCompletion(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestMissingFileCompletions(t *testing.T) {
+	origWd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(origWd) }()
+
+	dir := t.TempDir()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "cat absent_filenam\t\nexit\n"
+	out, _, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expected := "$ cat absent_filenam\x07\n$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
