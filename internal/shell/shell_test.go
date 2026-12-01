@@ -207,3 +207,31 @@ func TestPwdBuiltin(t *testing.T) {
 		t.Fatalf("expected %q, got %q", expected, out)
 	}
 }
+
+func TestCdAbsolutePaths(t *testing.T) {
+	origWd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(origWd) }()
+
+	tmpDir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	missingDir := filepath.Join(tmpDir, "does_not_exist")
+
+	input := "cd " + tmpDir + "\npwd\ncd " + missingDir + "\npwd\nexit\n"
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expectedOut := "$ $ " + tmpDir + "\n$ $ " + tmpDir + "\n$ "
+	if out != expectedOut {
+		t.Fatalf("expected stdout %q, got %q", expectedOut, out)
+	}
+	expectedErr := "cd: " + missingDir + ": No such file or directory\n"
+	if errOut != expectedErr {
+		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
+	}
+}

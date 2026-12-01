@@ -16,6 +16,7 @@ func (s *Shell) initBuiltins() {
 		"echo": builtinEcho,
 		"type": builtinType,
 		"pwd":  builtinPwd,
+		"cd":   builtinCd,
 	}
 }
 
@@ -60,5 +61,17 @@ func builtinPwd(s *Shell, args []string, out, errOut io.Writer) int {
 		return 1
 	}
 	fmt.Fprintln(out, wd)
+	return 0
+}
+
+func builtinCd(s *Shell, args []string, out, errOut io.Writer) int {
+	if len(args) == 0 {
+		return 0
+	}
+	target := args[0]
+	if err := os.Chdir(target); err != nil {
+		fmt.Fprintf(errOut, "cd: %s: No such file or directory\n", target)
+		return 1
+	}
 	return 0
 }
