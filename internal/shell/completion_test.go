@@ -63,3 +63,19 @@ func TestCompletionWithArguments(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestMissingCompletions(t *testing.T) {
+	input := "xyz\t\nexit\n"
+	out, errOut, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expectedOut := "$ xyz\x07\n$ exit\n"
+	if out != expectedOut {
+		t.Fatalf("expected stdout %q, got %q", expectedOut, out)
+	}
+	expectedErr := "xyz: command not found\n"
+	if errOut != expectedErr {
+		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
+	}
+}

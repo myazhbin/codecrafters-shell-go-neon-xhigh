@@ -21,6 +21,11 @@ func (s *Shell) handleTab(buf []byte, tabCount int) []byte {
 	}
 	sort.Strings(matches)
 
+	if len(matches) == 0 {
+		fmt.Fprint(s.out, "\x07")
+		return buf
+	}
+
 	if len(matches) == 1 {
 		completion := matches[0][len(prefix):] + " "
 		buf = append(buf, completion...)
