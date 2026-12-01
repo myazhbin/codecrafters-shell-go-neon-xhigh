@@ -43,3 +43,32 @@ func TestPipelinesWithBuiltins(t *testing.T) {
 		t.Fatalf("expected 'echo is a shell builtin' in stdout, got %q", out)
 	}
 }
+
+func TestMultiCommandPipelines(t *testing.T) {
+	dir := t.TempDir()
+	filePath := filepath.Join(dir, "lines.txt")
+	content := "alpha\nbeta\ngamma\ndelta\nepsilon\n"
+	if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+	outFile := filepath.Join(dir, "piped.txt")
+
+	input := "cat " + filePath + " | head -n 4 | tail -n 2 | grep gamma\n" +
+		"echo one two three | tr ' ' '\\n' | sort | wc -l > " + outFile + "\n" +
+		"exit\n"
+
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	if !strings.Contains(out, "gamma\n") {
+		t.Fatalf("expected 'gamma' in stdout, got %q", out)
+	}
+	data, err := os.ReadFile(outFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(data)) != "3" {
+		t.Fatalf("expected 3 in redirected pipeline file, got %q", string(data))
+	}
+}
