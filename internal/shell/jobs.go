@@ -6,16 +6,19 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 )
 
 // Job represents a background job managed by the shell.
 type Job struct {
-	ID      int
-	PID     int
-	Command string
-	Done    bool
-	Err     error
-	doneCh  chan struct{}
+	ID          int
+	PID         int
+	Command     string
+	Done        bool
+	Err         error
+	doneCh      chan struct{}
+	proc        *os.Process
+	openedFiles []*os.File
 }
 
 func (s *Shell) nextJobIDLocked() int {
@@ -51,6 +54,9 @@ func (s *Shell) startBackgroundJob(cmdLine string, name string, args []string, o
 	}
 
 	displayCmd := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(cmdLine), "&"))
+	_, outIsFile := out.(*os.File)
+	_, errIsFile := errOut.(*os.File)
+	useSyncWait := outIsFile && errIsFile
 
 	s.jobsMu.Lock()
 	job := &Job{
@@ -59,24 +65,50 @@ func (s *Shell) startBackgroundJob(cmdLine string, name string, args []string, o
 		Command: displayCmd,
 		doneCh:  make(chan struct{}),
 	}
+	if useSyncWait {
+		job.proc = c.Process
+		job.openedFiles = openedFiles
+	}
 	s.jobs = append(s.jobs, job)
 	s.jobsMu.Unlock()
 
 	fmt.Fprintf(s.out, "[%d] %d\n", job.ID, job.PID)
 
-	go func() {
-		err := c.Wait()
-		for _, f := range openedFiles {
-			_ = f.Close()
-		}
-		s.jobsMu.Lock()
-		job.Done = true
-		job.Err = err
-		s.jobsMu.Unlock()
-		close(job.doneCh)
-	}()
+	if !useSyncWait {
+		go func() {
+			err := c.Wait()
+			for _, f := range openedFiles {
+				_ = f.Close()
+			}
+			s.jobsMu.Lock()
+			job.Done = true
+			job.Err = err
+			s.jobsMu.Unlock()
+			close(job.doneCh)
+		}()
+	}
 
 	return true
+}
+
+func (s *Shell) pollJobsLocked() {
+	for _, job := range s.jobs {
+		if job.Done || job.proc == nil {
+			continue
+		}
+		var ws syscall.WaitStatus
+		wpid, err := syscall.Wait4(job.PID, &ws, syscall.WNOHANG, nil)
+		if wpid == job.PID || err == syscall.ECHILD {
+			for _, f := range job.openedFiles {
+				_ = f.Close()
+			}
+			job.openedFiles = nil
+			_ = job.proc.Release()
+			job.proc = nil
+			job.Done = true
+			close(job.doneCh)
+		}
+	}
 }
 
 func formatJobLine(job *Job, marker byte, status string, includeAmp bool) string {
@@ -100,6 +132,8 @@ func jobMarker(idx, total int) byte {
 func builtinJobs(s *Shell, args []string, out, errOut io.Writer) int {
 	s.jobsMu.Lock()
 	defer s.jobsMu.Unlock()
+
+	s.pollJobsLocked()
 
 	total := len(s.jobs)
 	remaining := make([]*Job, 0, total)
@@ -125,6 +159,8 @@ func (s *Shell) reapCompletedJobs() {
 	if len(s.jobs) == 0 {
 		return
 	}
+
+	s.pollJobsLocked()
 
 	total := len(s.jobs)
 	remaining := make([]*Job, 0, total)
