@@ -13,11 +13,12 @@ type builtinFunc func(s *Shell, args []string, out, errOut io.Writer) int
 
 func (s *Shell) initBuiltins() {
 	s.builtins = map[string]builtinFunc{
-		"exit": builtinExit,
-		"echo": builtinEcho,
-		"type": builtinType,
-		"pwd":  builtinPwd,
-		"cd":   builtinCd,
+		"exit":     builtinExit,
+		"echo":     builtinEcho,
+		"type":     builtinType,
+		"pwd":      builtinPwd,
+		"cd":       builtinCd,
+		"complete": builtinComplete,
 	}
 }
 
@@ -82,5 +83,9 @@ func builtinCd(s *Shell, args []string, out, errOut io.Writer) int {
 		fmt.Fprintf(errOut, "cd: %s: No such file or directory\n", target)
 		return 1
 	}
+	return 0
+}
+
+func builtinComplete(s *Shell, args []string, out, errOut io.Writer) int {
 	return 0
 }
