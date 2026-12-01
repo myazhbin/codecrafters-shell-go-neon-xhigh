@@ -2,12 +2,17 @@ package shell
 
 import (
 	"bytes"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 )
+
+func writeExecScript(path, content string) error {
+	return os.WriteFile(path, []byte(content), 0755)
+}
 
 type syncBuffer struct {
 	mu  sync.Mutex
@@ -65,5 +70,33 @@ func TestStartBackgroundJob(t *testing.T) {
 	s.jobsMu.Unlock()
 	for _, j := range jobs {
 		<-j.doneCh
+	}
+}
+
+func TestBackgroundJobOutput(t *testing.T) {
+	dir := t.TempDir()
+	script := dir + "/bg_printer"
+	body := "#!/bin/sh\nsleep 0.05\necho \"hello from background\"\n"
+	if err := writeExecScript(script, body); err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errOut syncBuffer
+	s := New(strings.NewReader(script+" &\necho foreground\nsleep 0.15\nexit\n"), &out, &errOut)
+	code := s.Run()
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut.String())
+	}
+
+	s.jobsMu.Lock()
+	jobs := append([]*Job(nil), s.jobs...)
+	s.jobsMu.Unlock()
+	for _, j := range jobs {
+		<-j.doneCh
+	}
+
+	got := out.String()
+	if !strings.Contains(got, "foreground\n") || !strings.Contains(got, "hello from background\n") {
+		t.Fatalf("expected both foreground and background output, got %q", got)
 	}
 }
