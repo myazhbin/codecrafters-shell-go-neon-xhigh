@@ -161,7 +161,7 @@ func (s *Shell) handleTab(buf []byte, tabCount int) ([]byte, int) {
 	}
 
 	fmt.Fprintf(s.out, "\n%s\n$ %s", strings.Join(display, "  "), string(buf))
-	return buf, 0
+	return buf, tabCount
 }
 
 func (s *Shell) applySimpleCompletions(buf []byte, prefix string, matches []string, tabCount int) ([]byte, int) {
@@ -191,5 +191,5 @@ func (s *Shell) applySimpleCompletions(buf []byte, prefix string, matches []stri
 	}
 
 	fmt.Fprintf(s.out, "\n%s\n$ %s", strings.Join(matches, "  "), string(buf))
-	return buf, 0
+	return buf, tabCount
 }
