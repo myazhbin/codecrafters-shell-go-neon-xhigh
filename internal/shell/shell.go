@@ -16,11 +16,13 @@ type Shell struct {
 	err             io.Writer
 	builtins        map[string]builtinFunc
 	completions     map[string]string
-	jobsMu          sync.Mutex
-	jobs            []*Job
-	shouldExit      bool
-	exitCode        int
-	interactiveTest bool
+	jobsMu           sync.Mutex
+	jobs             []*Job
+	history          []string
+	historySavedIdx  int
+	shouldExit       bool
+	exitCode         int
+	interactiveTest  bool
 }
 
 // New creates a new Shell with the given I/O streams.
