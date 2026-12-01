@@ -167,3 +167,36 @@ func TestParseBackslashOutsideQuotes(t *testing.T) {
 		})
 	}
 }
+
+func TestParseBackslashWithinSingleQuotes(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected []string
+	}{
+		{
+			name:     "multiple backslashes preserved",
+			input:    `echo 'shell\\\nscript'`,
+			expected: []string{"echo", `shell\\\nscript`},
+		},
+		{
+			name:     "backslash before quote preserved",
+			input:    `echo 'example\"test'`,
+			expected: []string{"echo", `example\"test`},
+		},
+		{
+			name:     "trailing backslash before closing single quote",
+			input:    `cat /tmp/'two slashes \3\'`,
+			expected: []string{"cat", `/tmp/two slashes \3\`},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ParseArgs(tc.input)
+			if !reflect.DeepEqual(got, tc.expected) {
+				t.Fatalf("ParseArgs(%q) = %#v, want %#v", tc.input, got, tc.expected)
+			}
+		})
+	}
+}
