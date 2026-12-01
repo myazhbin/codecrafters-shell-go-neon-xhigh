@@ -44,6 +44,7 @@ func (s *Shell) Run() int {
 	}
 
 	for {
+		s.reapCompletedJobs()
 		fmt.Fprint(s.out, "$ ")
 
 		var line string

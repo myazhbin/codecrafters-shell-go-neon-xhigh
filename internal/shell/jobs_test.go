@@ -2,6 +2,7 @@ package shell
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"regexp"
 	"strings"
@@ -171,30 +172,79 @@ func TestReapOneJob(t *testing.T) {
 }
 
 func TestReapMultipleJobs(t *testing.T) {
+	// Use io.Pipe so we can let jobs finish while the shell is waiting at the prompt,
+	// testing explicit reaping via `jobs`.
+	pr, pw := io.Pipe()
 	var out, errOut syncBuffer
-	input := "sleep 0.6 &\n" +
-		"sleep 0.05 &\n" +
-		"sleep 0.25 &\n" +
-		"sleep 0.12\n" +
-		"jobs\n" +
-		"sleep 0.2\n" +
-		"jobs\n" +
-		"jobs\n" +
-		"exit\n"
-	s := New(strings.NewReader(input), &out, &errOut)
-	code := s.Run()
+	s := New(pr, &out, &errOut)
+
+	done := make(chan int, 1)
+	go func() {
+		done <- s.Run()
+	}()
+
+	writeCmd := func(cmd string) {
+		_, _ = io.WriteString(pw, cmd+"\n")
+	}
+
+	writeCmd("sleep 0.7 &")
+	writeCmd("sleep 0.05 &")
+	writeCmd("sleep 0.25 &")
+	time.Sleep(150 * time.Millisecond)
+	writeCmd("jobs")
+	time.Sleep(200 * time.Millisecond)
+	writeCmd("jobs")
+	writeCmd("jobs")
+	writeCmd("exit")
+	_ = pw.Close()
+
+	code := <-done
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut.String())
 	}
 
 	got := out.String()
-	want1 := "[1]   Running                 sleep 0.6 &\n[2]-  Done                    sleep 0.05\n[3]+  Running                 sleep 0.25 &\n"
-	want2 := "[1]-  Running                 sleep 0.6 &\n[3]+  Done                    sleep 0.25\n"
-	want3 := "[1]+  Running                 sleep 0.6 &\n"
+	want1 := "[1]   Running                 sleep 0.7 &\n[2]-  Done                    sleep 0.05\n[3]+  Running                 sleep 0.25 &\n"
+	want2 := "[1]-  Running                 sleep 0.7 &\n[3]+  Done                    sleep 0.25\n"
+	want3 := "[1]+  Running                 sleep 0.7 &\n"
 	for _, want := range []string{want1, want2, want3} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("expected %q in stdout, got %q", want, got)
 		}
+	}
+
+	s.jobsMu.Lock()
+	jobs := append([]*Job(nil), s.jobs...)
+	s.jobsMu.Unlock()
+	for _, j := range jobs {
+		<-j.doneCh
+	}
+}
+
+func TestReapBeforeNextPrompt(t *testing.T) {
+	pr, pw := io.Pipe()
+	var out, errOut syncBuffer
+	s := New(pr, &out, &errOut)
+
+	done := make(chan int, 1)
+	go func() {
+		done <- s.Run()
+	}()
+
+	_, _ = io.WriteString(pw, "sleep 0.5 &\nsleep 0.05 &\n")
+	time.Sleep(150 * time.Millisecond)
+	_, _ = io.WriteString(pw, "echo banana\njobs\nexit\n")
+	_ = pw.Close()
+
+	code := <-done
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut.String())
+	}
+
+	got := out.String()
+	want := "banana\n[2]+  Done                    sleep 0.05\n$ [1]+  Running                 sleep 0.5 &\n"
+	if !strings.Contains(got, want) {
+		t.Fatalf("expected %q in stdout, got %q", want, got)
 	}
 
 	s.jobsMu.Lock()

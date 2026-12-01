@@ -115,3 +115,26 @@ func builtinJobs(s *Shell, args []string, out, errOut io.Writer) int {
 	s.jobs = remaining
 	return 0
 }
+
+// reapCompletedJobs prints Done status for any completed background jobs
+// and removes them from the job table.
+func (s *Shell) reapCompletedJobs() {
+	s.jobsMu.Lock()
+	defer s.jobsMu.Unlock()
+
+	if len(s.jobs) == 0 {
+		return
+	}
+
+	total := len(s.jobs)
+	remaining := make([]*Job, 0, total)
+	for i, job := range s.jobs {
+		if job.Done {
+			marker := jobMarker(i, total)
+			fmt.Fprint(s.out, formatJobLine(job, marker, "Done", false))
+		} else {
+			remaining = append(remaining, job)
+		}
+	}
+	s.jobs = remaining
+}
