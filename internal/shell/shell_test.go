@@ -235,3 +235,44 @@ func TestCdAbsolutePaths(t *testing.T) {
 		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
 	}
 }
+
+func TestCdRelativePaths(t *testing.T) {
+	origWd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(origWd) }()
+
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	nested := filepath.Join(base, "local", "bin")
+	if err := os.MkdirAll(nested, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "cd " + base + "\n" +
+		"cd ./local/bin\n" +
+		"pwd\n" +
+		"cd ../../\n" +
+		"pwd\n" +
+		"cd local\n" +
+		"pwd\n" +
+		"cd ./missing\n" +
+		"pwd\n" +
+		"exit\n"
+
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expectedOut := "$ $ $ " + nested + "\n$ $ " + base + "\n$ $ " + filepath.Join(base, "local") + "\n$ $ " + filepath.Join(base, "local") + "\n$ "
+	if out != expectedOut {
+		t.Fatalf("expected stdout %q, got %q", expectedOut, out)
+	}
+	expectedErr := "cd: ./missing: No such file or directory\n"
+	if errOut != expectedErr {
+		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
+	}
+}
