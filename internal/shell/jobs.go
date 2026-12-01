@@ -79,6 +79,36 @@ func (s *Shell) startBackgroundJob(cmdLine string, name string, args []string, o
 	return true
 }
 
+func formatJobLine(job *Job, marker byte, status string, includeAmp bool) string {
+	cmdStr := job.Command
+	if includeAmp {
+		cmdStr += " &"
+	}
+	return fmt.Sprintf("[%d]%c  %-24s%s\n", job.ID, marker, status, cmdStr)
+}
+
+func jobMarker(idx, total int) byte {
+	if idx == total-1 {
+		return '+'
+	}
+	if idx == total-2 {
+		return '-'
+	}
+	return ' '
+}
+
 func builtinJobs(s *Shell, args []string, out, errOut io.Writer) int {
+	s.jobsMu.Lock()
+	defer s.jobsMu.Unlock()
+
+	total := len(s.jobs)
+	for i, job := range s.jobs {
+		marker := jobMarker(i, total)
+		if job.Done {
+			fmt.Fprint(out, formatJobLine(job, marker, "Done", false))
+		} else {
+			fmt.Fprint(out, formatJobLine(job, marker, "Running", true))
+		}
+	}
 	return 0
 }

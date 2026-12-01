@@ -100,3 +100,25 @@ func TestBackgroundJobOutput(t *testing.T) {
 		t.Fatalf("expected both foreground and background output, got %q", got)
 	}
 }
+
+func TestListSingleJob(t *testing.T) {
+	var out, errOut syncBuffer
+	s := New(strings.NewReader("sleep 0.3 &\njobs\nexit\n"), &out, &errOut)
+	code := s.Run()
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut.String())
+	}
+
+	got := out.String()
+	expectedLine := "[1]+  Running                 sleep 0.3 &\n"
+	if !strings.Contains(got, expectedLine) {
+		t.Fatalf("expected %q in stdout, got %q", expectedLine, got)
+	}
+
+	s.jobsMu.Lock()
+	jobs := append([]*Job(nil), s.jobs...)
+	s.jobsMu.Unlock()
+	for _, j := range jobs {
+		<-j.doneCh
+	}
+}
