@@ -145,3 +145,29 @@ func TestExpandBracedVariables(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestExpandEmptyAndUnsetVariables(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "arg_printer")
+	body := "#!/bin/sh\necho \"argc=$#\"\ni=1\nfor a in \"$@\"; do\n  echo \"arg$i=[$a]\"\n  i=$((i+1))\ndone\n"
+	if err := os.WriteFile(script, []byte(body), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	input := "declare existing=existingsvalue\n" +
+		"declare empty=\n" +
+		"arg_printer ${missing1}end ${existing} ${missing2} $missing3 $empty\n" +
+		"arg_printer \"${missing2}\" \"$empty\" pre$missing1\n" +
+		"exit\n"
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expected := "$ $ $ argc=2\narg1=[end]\narg2=[existingsvalue]\n" +
+		"$ argc=3\narg1=[]\narg2=[]\narg3=[pre]\n" +
+		"$ "
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
