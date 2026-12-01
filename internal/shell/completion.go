@@ -8,6 +8,22 @@ import (
 	"strings"
 )
 
+func longestCommonPrefix(items []string) string {
+	if len(items) == 0 {
+		return ""
+	}
+	prefix := items[0]
+	for _, s := range items[1:] {
+		for !strings.HasPrefix(s, prefix) {
+			if len(prefix) == 0 {
+				return ""
+			}
+			prefix = prefix[:len(prefix)-1]
+		}
+	}
+	return prefix
+}
+
 func (s *Shell) commandMatches(prefix string) []string {
 	seen := make(map[string]bool)
 	var matches []string
@@ -61,6 +77,14 @@ func (s *Shell) handleTab(buf []byte, tabCount int) ([]byte, int) {
 		completion := matches[0][len(prefix):] + " "
 		buf = append(buf, completion...)
 		fmt.Fprint(s.out, completion)
+		return buf, 0
+	}
+
+	lcp := longestCommonPrefix(matches)
+	if len(lcp) > len(prefix) {
+		suffix := lcp[len(prefix):]
+		buf = append(buf, suffix...)
+		fmt.Fprint(s.out, suffix)
 		return buf, 0
 	}
 

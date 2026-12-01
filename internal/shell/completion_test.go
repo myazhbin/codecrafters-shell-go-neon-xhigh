@@ -134,3 +134,24 @@ func TestMultipleCompletions(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestPartialCompletions(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"xyz_foo", "xyz_foo_bar", "xyz_foo_bar_baz"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\necho ok\n"), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Setenv("PATH", dir)
+
+	input := "xyz_\t_\t_\t\nexit\n"
+	out, errOut, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expected := "$ xyz_foo_bar_baz \nok\n$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
