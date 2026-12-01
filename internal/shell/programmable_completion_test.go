@@ -115,3 +115,30 @@ fi
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestProgrammableCompletionEnvVars(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "env_completer")
+	body := `#!/bin/sh
+if [ "$COMP_LINE" = "mygit ad" ] && [ "$COMP_POINT" = "8" ] && [ "$1" = "mygit" ] && [ "$2" = "ad" ]; then
+  echo "add"
+fi
+`
+	if err := os.WriteFile(script, []byte(body), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "complete -C " + script + " mygit\nmygit ad\t\nexit\n"
+	out, _, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expected := "$ complete -C " + script + " mygit\n$ mygit add \n$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+	// Verify COMP_LINE was not leaked into shell's own environment
+	if _, ok := os.LookupEnv("COMP_LINE"); ok {
+		t.Fatalf("COMP_LINE leaked into shell environment")
+	}
+}

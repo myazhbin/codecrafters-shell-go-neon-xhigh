@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -220,6 +221,10 @@ func (s *Shell) runCompleter(completer, cmdName, line, currentWord, prevWord str
 	}
 
 	cmd := exec.Command(exePath, cmdName, currentWord, prevWord)
+	cmd.Env = append(os.Environ(),
+		"COMP_LINE="+line,
+		"COMP_POINT="+strconv.Itoa(len(line)),
+	)
 	out, err := cmd.Output()
 	if err != nil && len(out) == 0 {
 		return nil
