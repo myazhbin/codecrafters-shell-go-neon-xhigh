@@ -122,3 +122,31 @@ func TestListSingleJob(t *testing.T) {
 		<-j.doneCh
 	}
 }
+
+func TestListMultipleJobs(t *testing.T) {
+	var out, errOut syncBuffer
+	s := New(strings.NewReader("sleep 0.3 &\njobs\nsleep 0.4 &\njobs\nsleep 0.5 &\njobs\nexit\n"), &out, &errOut)
+	code := s.Run()
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut.String())
+	}
+
+	got := out.String()
+	wantSubstrings := []string{
+		"[1]+  Running                 sleep 0.3 &\n",
+		"[1]-  Running                 sleep 0.3 &\n[2]+  Running                 sleep 0.4 &\n",
+		"[1]   Running                 sleep 0.3 &\n[2]-  Running                 sleep 0.4 &\n[3]+  Running                 sleep 0.5 &\n",
+	}
+	for _, want := range wantSubstrings {
+		if !strings.Contains(got, want) {
+			t.Fatalf("expected substring %q in stdout, got %q", want, got)
+		}
+	}
+
+	s.jobsMu.Lock()
+	jobs := append([]*Job(nil), s.jobs...)
+	s.jobsMu.Unlock()
+	for _, j := range jobs {
+		<-j.doneCh
+	}
+}
