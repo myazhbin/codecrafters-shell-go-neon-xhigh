@@ -1,0 +1,45 @@
+package shell
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+func TestHandleInvalidCommand(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "simple invalid command",
+			input:    "xyz\n",
+			expected: "$ xyz: command not found\n",
+		},
+		{
+			name:     "invalid command with CRLF",
+			input:    "invalid_cmd\r\n",
+			expected: "$ invalid_cmd: command not found\n",
+		},
+		{
+			name:     "empty EOF",
+			input:    "",
+			expected: "$ ",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var out, errOut bytes.Buffer
+			s := New(strings.NewReader(tc.input), &out, &errOut)
+			code := s.Run()
+			if code != 0 {
+				t.Fatalf("expected exit code 0, got %d", code)
+			}
+			if out.String() != tc.expected {
+				t.Fatalf("expected stdout %q, got %q", tc.expected, out.String())
+			}
+		})
+	}
+}
