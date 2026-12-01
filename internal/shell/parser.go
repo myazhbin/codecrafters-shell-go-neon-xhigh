@@ -31,6 +31,12 @@ func ParseArgs(line string) []string {
 		}
 
 		switch ch {
+		case '\\':
+			if i+1 < len(line) {
+				i++
+				cur.WriteByte(line[i])
+				inToken = true
+			}
 		case '\'':
 			inSingle = true
 			inToken = true

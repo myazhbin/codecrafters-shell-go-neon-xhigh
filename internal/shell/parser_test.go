@@ -124,3 +124,46 @@ func TestParseDoubleQuotes(t *testing.T) {
 		})
 	}
 }
+
+func TestParseBackslashOutsideQuotes(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected []string
+	}{
+		{
+			name:     "escaped spaces",
+			input:    `echo three\ \ \ spaces`,
+			expected: []string{"echo", "three   spaces"},
+		},
+		{
+			name:     "escaped space followed by unescaped spaces",
+			input:    `echo before\     after`,
+			expected: []string{"echo", "before ", "after"},
+		},
+		{
+			name:     "escaped regular letter",
+			input:    `echo test\nexample`,
+			expected: []string{"echo", "testnexample"},
+		},
+		{
+			name:     "escaped backslash",
+			input:    `echo hello\\world`,
+			expected: []string{"echo", `hello\world`},
+		},
+		{
+			name:     "escaped quotes",
+			input:    `echo \'\"literal quotes\"\'`,
+			expected: []string{"echo", `'"literal`, `quotes"'`},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ParseArgs(tc.input)
+			if !reflect.DeepEqual(got, tc.expected) {
+				t.Fatalf("ParseArgs(%q) = %#v, want %#v", tc.input, got, tc.expected)
+			}
+		})
+	}
+}
