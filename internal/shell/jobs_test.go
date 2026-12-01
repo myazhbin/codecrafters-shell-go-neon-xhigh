@@ -254,3 +254,63 @@ func TestReapBeforeNextPrompt(t *testing.T) {
 		<-j.doneCh
 	}
 }
+
+func TestRecycleJobNumbers(t *testing.T) {
+	// Case 1: All jobs finish -> resets to [1]
+	t.Run("reset to 1 when table empty", func(t *testing.T) {
+		pr, pw := io.Pipe()
+		var out, errOut syncBuffer
+		s := New(pr, &out, &errOut)
+
+		done := make(chan int, 1)
+		go func() { done <- s.Run() }()
+
+		_, _ = io.WriteString(pw, "sleep 0.05 &\n")
+		time.Sleep(150 * time.Millisecond)
+		_, _ = io.WriteString(pw, "echo done\nsleep 0.3 &\njobs\nexit\n")
+		_ = pw.Close()
+
+		<-done
+		got := out.String()
+		if !strings.Contains(got, "[1]+  Done                    sleep 0.05\n") {
+			t.Fatalf("expected reaped job 1 in %q", got)
+		}
+		if !strings.Contains(got, "[1]+  Running                 sleep 0.3 &\n") {
+			t.Fatalf("expected recycled job [1] in %q", got)
+		}
+		s.jobsMu.Lock()
+		jobs := append([]*Job(nil), s.jobs...)
+		s.jobsMu.Unlock()
+		for _, j := range jobs {
+			<-j.doneCh
+		}
+	})
+
+	// Case 2: Job 2 exits while Job 1 remains -> next job gets [2]
+	t.Run("reuse highest+1 when job 2 finishes", func(t *testing.T) {
+		pr, pw := io.Pipe()
+		var out, errOut syncBuffer
+		s := New(pr, &out, &errOut)
+
+		done := make(chan int, 1)
+		go func() { done <- s.Run() }()
+
+		_, _ = io.WriteString(pw, "sleep 0.5 &\nsleep 0.05 &\n")
+		time.Sleep(150 * time.Millisecond)
+		_, _ = io.WriteString(pw, "echo word\nsleep 0.4 &\njobs\nexit\n")
+		_ = pw.Close()
+
+		<-done
+		got := out.String()
+		want := "[1]-  Running                 sleep 0.5 &\n[2]+  Running                 sleep 0.4 &\n"
+		if !strings.Contains(got, want) {
+			t.Fatalf("expected %q in %q", want, got)
+		}
+		s.jobsMu.Lock()
+		jobs := append([]*Job(nil), s.jobs...)
+		s.jobsMu.Unlock()
+		for _, j := range jobs {
+			<-j.doneCh
+		}
+	})
+}
