@@ -2,7 +2,43 @@ package shell
 
 import "strings"
 
-// ParseArgs splits a command line into arguments.
+// ParseArgs splits a command line into arguments, respecting shell quoting rules.
 func ParseArgs(line string) []string {
-	return strings.Fields(line)
+	var args []string
+	var cur strings.Builder
+	inToken := false
+	inSingle := false
+
+	for i := 0; i < len(line); i++ {
+		ch := line[i]
+		if inSingle {
+			if ch == '\'' {
+				inSingle = false
+			} else {
+				cur.WriteByte(ch)
+			}
+			continue
+		}
+
+		switch ch {
+		case '\'':
+			inSingle = true
+			inToken = true
+		case ' ', '\t':
+			if inToken {
+				args = append(args, cur.String())
+				cur.Reset()
+				inToken = false
+			}
+		default:
+			cur.WriteByte(ch)
+			inToken = true
+		}
+	}
+
+	if inToken {
+		args = append(args, cur.String())
+	}
+
+	return args
 }

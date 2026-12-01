@@ -1,0 +1,78 @@
+package shell
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+)
+
+func TestParseSingleQuotes(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected []string
+	}{
+		{
+			name:     "preserves multiple spaces",
+			input:    "echo 'hello    world'",
+			expected: []string{"echo", "hello    world"},
+		},
+		{
+			name:     "collapses unquoted spaces",
+			input:    "echo hello    world",
+			expected: []string{"echo", "hello", "world"},
+		},
+		{
+			name:     "concatenates adjacent single-quoted strings",
+			input:    "echo 'hello''world'",
+			expected: []string{"echo", "helloworld"},
+		},
+		{
+			name:     "empty quotes in word",
+			input:    "echo hello''world",
+			expected: []string{"echo", "helloworld"},
+		},
+		{
+			name:     "standalone empty single quotes",
+			input:    "echo ''",
+			expected: []string{"echo", ""},
+		},
+		{
+			name:     "single quoted filenames with spaces",
+			input:    "cat '/tmp/file name' '/tmp/file name with spaces'",
+			expected: []string{"cat", "/tmp/file name", "/tmp/file name with spaces"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ParseArgs(tc.input)
+			if !reflect.DeepEqual(got, tc.expected) {
+				t.Fatalf("ParseArgs(%q) = %#v, want %#v", tc.input, got, tc.expected)
+			}
+		})
+	}
+}
+
+func TestSingleQuotesEndToEnd(t *testing.T) {
+	dir := t.TempDir()
+	f1 := filepath.Join(dir, "file name")
+	f2 := filepath.Join(dir, "file name with spaces")
+	if err := os.WriteFile(f1, []byte("content1 "), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f2, []byte("content2\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "echo 'world     test'\ncat '" + f1 + "' '" + f2 + "'\nexit\n"
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expected := "$ world     test\n$ content1 content2\n$ "
+	if out != expected {
+		t.Fatalf("expected %q, got %q", expected, out)
+	}
+}
