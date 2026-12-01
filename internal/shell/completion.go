@@ -183,14 +183,21 @@ func (s *Shell) applySimpleCompletions(buf []byte, prefix string, matches []stri
 	}
 
 	if len(matches) == 1 {
-		completion := matches[0][len(prefix):] + " "
-		buf = append(buf, completion...)
-		fmt.Fprint(s.out, completion)
+		m := matches[0]
+		if strings.HasPrefix(m, prefix) {
+			completion := m[len(prefix):] + " "
+			buf = append(buf, completion...)
+			fmt.Fprint(s.out, completion)
+		} else {
+			erase := strings.Repeat("\b \b", len(prefix))
+			buf = append(buf[:len(buf)-len(prefix)], (m + " ")...)
+			fmt.Fprint(s.out, erase+m+" ")
+		}
 		return buf, 0
 	}
 
 	lcp := longestCommonPrefix(matches)
-	if len(lcp) > len(prefix) {
+	if strings.HasPrefix(lcp, prefix) && len(lcp) > len(prefix) {
 		suffix := lcp[len(prefix):]
 		buf = append(buf, suffix...)
 		fmt.Fprint(s.out, suffix)
@@ -234,6 +241,13 @@ func (s *Shell) runCompleter(completer, cmdName, line, currentWord, prevWord str
 }
 
 func (s *Shell) handleProgrammableCompletion(buf []byte, completer, cmdName, line, arg string, tabCount int) ([]byte, int) {
-	candidates := s.runCompleter(completer, cmdName, line, arg, cmdName)
+	lastSpace := strings.LastIndexAny(line, " \t")
+	before := strings.Fields(line[:lastSpace])
+	prevWord := ""
+	if len(before) >= 2 {
+		prevWord = before[len(before)-1]
+	}
+
+	candidates := s.runCompleter(completer, cmdName, line, arg, prevWord)
 	return s.applySimpleCompletions(buf, arg, candidates, tabCount)
 }
