@@ -10,12 +10,13 @@ import (
 
 // Shell holds the runtime state and I/O streams for the shell.
 type Shell struct {
-	in         io.Reader
-	out        io.Writer
-	err        io.Writer
-	builtins   map[string]builtinFunc
-	shouldExit bool
-	exitCode   int
+	in              io.Reader
+	out             io.Writer
+	err             io.Writer
+	builtins        map[string]builtinFunc
+	shouldExit      bool
+	exitCode        int
+	interactiveTest bool
 }
 
 // New creates a new Shell with the given I/O streams.
@@ -31,18 +32,31 @@ func New(in io.Reader, out, errOut io.Writer) *Shell {
 
 // Run executes the shell REPL loop and returns the exit status code.
 func (s *Shell) Run() int {
-	reader := bufio.NewReader(s.in)
+	interactive := s.isInteractive()
+	var reader *bufio.Reader
+	if !interactive {
+		reader = bufio.NewReader(s.in)
+	}
 
 	for {
 		fmt.Fprint(s.out, "$ ")
 
-		line, err := reader.ReadString('\n')
-		if err != nil && len(line) == 0 {
-			return s.exitCode
+		var line string
+		var err error
+		if interactive {
+			line, err = s.readLineInteractive()
+			if err != nil && len(line) == 0 {
+				return s.exitCode
+			}
+		} else {
+			line, err = reader.ReadString('\n')
+			if err != nil && len(line) == 0 {
+				return s.exitCode
+			}
+			line = strings.TrimRight(line, "\r\n")
 		}
 
-		trimmed := strings.TrimRight(line, "\r\n")
-		s.evalLine(trimmed)
+		s.evalLine(line)
 
 		if s.shouldExit {
 			return s.exitCode
