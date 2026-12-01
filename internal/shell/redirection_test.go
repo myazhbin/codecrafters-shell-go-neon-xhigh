@@ -60,3 +60,47 @@ func TestQuotedRedirectCharIsLiteral(t *testing.T) {
 		t.Fatalf("expected %q, got %q", "$ > >\n$ ", out)
 	}
 }
+
+func TestRedirectStderr(t *testing.T) {
+	dir := t.TempDir()
+	errFile1 := filepath.Join(dir, "err1.txt")
+	errFile2 := filepath.Join(dir, "err2.txt")
+	existingFile := filepath.Join(dir, "pear.txt")
+	missingFile := filepath.Join(dir, "nonexistent.txt")
+
+	if err := os.WriteFile(existingFile, []byte("pear\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "echo Maria file cannot be found 2> " + errFile1 + "\n" +
+		"cat " + existingFile + " " + missingFile + " 2> " + errFile2 + "\n" +
+		"exit\n"
+
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	if errOut != "" {
+		t.Fatalf("expected empty stderr on shell, got %q", errOut)
+	}
+	expectedOut := "$ Maria file cannot be found\n$ pear\n$ "
+	if out != expectedOut {
+		t.Fatalf("expected stdout %q, got %q", expectedOut, out)
+	}
+
+	data1, err := os.ReadFile(errFile1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data1) != 0 {
+		t.Fatalf("expected empty errFile1, got %q", string(data1))
+	}
+
+	data2, err := os.ReadFile(errFile2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data2), "No such file or directory") {
+		t.Fatalf("expected cat error in errFile2, got %q", string(data2))
+	}
+}
