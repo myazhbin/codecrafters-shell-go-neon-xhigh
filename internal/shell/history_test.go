@@ -59,3 +59,18 @@ func TestHistoryLimit(t *testing.T) {
 		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
 	}
 }
+
+func TestHistoryUpArrowNavigation(t *testing.T) {
+	input := "echo hello\necho world\n\x1b[A\x1b[A\x1b[A\nexit\n"
+	out, errOut, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expected := "$ echo hello\nhello\n" +
+		"$ echo world\nworld\n" +
+		"$ \r\x1b[K$ echo world\r\x1b[K$ echo hello\nhello\n" +
+		"$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}

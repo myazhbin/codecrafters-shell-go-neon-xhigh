@@ -29,6 +29,13 @@ func (s *Shell) readLineInteractive() (string, error) {
 	var buf []byte
 	var b [1]byte
 	tabCount := 0
+	histIdx := len(s.history)
+	savedLine := ""
+
+	replaceLine := func(newLine string) {
+		fmt.Fprintf(s.out, "\r\x1b[K$ %s", newLine)
+		buf = append(buf[:0], newLine...)
+	}
 
 	for {
 		n, err := s.in.Read(b[:])
@@ -72,8 +79,29 @@ func (s *Shell) readLineInteractive() (string, error) {
 			tabCount = 0
 			var seq [2]byte
 			n1, _ := s.in.Read(seq[0:1])
-			if n1 == 1 && seq[0] == '[' {
-				_, _ = s.in.Read(seq[1:2])
+			if n1 == 1 && (seq[0] == '[' || seq[0] == 'O') {
+				n2, _ := s.in.Read(seq[1:2])
+				if n2 == 1 {
+					switch seq[1] {
+					case 'A': // Up arrow
+						if histIdx > 0 {
+							if histIdx == len(s.history) {
+								savedLine = string(buf)
+							}
+							histIdx--
+							replaceLine(s.history[histIdx])
+						}
+					case 'B': // Down arrow
+						if histIdx < len(s.history) {
+							histIdx++
+							if histIdx == len(s.history) {
+								replaceLine(savedLine)
+							} else {
+								replaceLine(s.history[histIdx])
+							}
+						}
+					}
+				}
 			}
 
 		default:
