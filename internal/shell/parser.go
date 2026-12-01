@@ -8,6 +8,7 @@ func ParseArgs(line string) []string {
 	var cur strings.Builder
 	inToken := false
 	inSingle := false
+	inDouble := false
 
 	for i := 0; i < len(line); i++ {
 		ch := line[i]
@@ -20,9 +21,21 @@ func ParseArgs(line string) []string {
 			continue
 		}
 
+		if inDouble {
+			if ch == '"' {
+				inDouble = false
+			} else {
+				cur.WriteByte(ch)
+			}
+			continue
+		}
+
 		switch ch {
 		case '\'':
 			inSingle = true
+			inToken = true
+		case '"':
+			inDouble = true
 			inToken = true
 		case ' ', '\t':
 			if inToken {

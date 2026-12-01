@@ -76,3 +76,51 @@ func TestSingleQuotesEndToEnd(t *testing.T) {
 		t.Fatalf("expected %q, got %q", expected, out)
 	}
 }
+
+func TestParseDoubleQuotes(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected []string
+	}{
+		{
+			name:     "preserves multiple spaces",
+			input:    `echo "hello    world"`,
+			expected: []string{"echo", "hello    world"},
+		},
+		{
+			name:     "adjacent double quotes concatenated",
+			input:    `echo "hello""world"`,
+			expected: []string{"echo", "helloworld"},
+		},
+		{
+			name:     "double quote adjacent to unquoted",
+			input:    `echo "hello"world`,
+			expected: []string{"echo", "helloworld"},
+		},
+		{
+			name:     "single quote literal inside double quotes",
+			input:    `echo "shell's test"`,
+			expected: []string{"echo", "shell's test"},
+		},
+		{
+			name:     "double quote literal inside single quotes",
+			input:    `echo 'say "hi"'`,
+			expected: []string{"echo", `say "hi"`},
+		},
+		{
+			name:     "separate double-quoted args",
+			input:    `echo "quz  hello"  "bar"`,
+			expected: []string{"echo", "quz  hello", "bar"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ParseArgs(tc.input)
+			if !reflect.DeepEqual(got, tc.expected) {
+				t.Fatalf("ParseArgs(%q) = %#v, want %#v", tc.input, got, tc.expected)
+			}
+		})
+	}
+}
