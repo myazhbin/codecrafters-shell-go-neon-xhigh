@@ -1,6 +1,10 @@
 package shell
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestHistoryBuiltinRegistered(t *testing.T) {
 	out, errOut, code := runShell(t, "type history\nexit\n")
@@ -110,6 +114,28 @@ func TestHistoryExecuteRecalled(t *testing.T) {
 		"    3  echo world\n" +
 		"    4  history\n" +
 		"$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
+
+func TestHistoryReadFromFile(t *testing.T) {
+	dir := t.TempDir()
+	histPath := filepath.Join(dir, "hist.txt")
+	if err := os.WriteFile(histPath, []byte("echo hello\necho world\n\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "history -r " + histPath + "\nhistory\nexit\n"
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expected := "$ $     1  history -r " + histPath + "\n" +
+		"    2  echo hello\n" +
+		"    3  echo world\n" +
+		"    4  history\n" +
+		"$ "
 	if out != expected {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}

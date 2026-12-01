@@ -3,7 +3,9 @@ package shell
 import (
 	"fmt"
 	"io"
+	"os"
 	"strconv"
+	"strings"
 )
 
 func (s *Shell) addHistory(line string) {
@@ -13,7 +15,38 @@ func (s *Shell) addHistory(line string) {
 	s.history = append(s.history, line)
 }
 
+func (s *Shell) readHistoryFile(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	lines := strings.Split(string(data), "\n")
+	for _, l := range lines {
+		l = strings.TrimRight(l, "\r")
+		if l == "" {
+			continue
+		}
+		s.history = append(s.history, l)
+	}
+	return nil
+}
+
 func builtinHistory(s *Shell, args []string, out, errOut io.Writer) int {
+	if len(args) > 0 && args[0] == "-r" {
+		path := os.Getenv("HISTFILE")
+		if len(args) > 1 {
+			path = args[1]
+		}
+		if path == "" {
+			return 0
+		}
+		if err := s.readHistoryFile(path); err != nil {
+			fmt.Fprintf(errOut, "history: %s: %v\n", path, err)
+			return 1
+		}
+		return 0
+	}
+
 	start := 0
 	if len(args) > 0 {
 		n, err := strconv.Atoi(args[0])
