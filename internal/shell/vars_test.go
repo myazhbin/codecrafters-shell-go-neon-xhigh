@@ -12,3 +12,17 @@ func TestDeclareBuiltinRegistered(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestDeclarePrintMissingVariable(t *testing.T) {
+	out, errOut, code := runShell(t, "declare -p missing_variable\nexit\n")
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	if out != "$ $ " {
+		t.Fatalf("expected stdout %q, got %q", "$ $ ", out)
+	}
+	expectedErr := "declare: missing_variable: not found\n"
+	if errOut != expectedErr {
+		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
+	}
+}
