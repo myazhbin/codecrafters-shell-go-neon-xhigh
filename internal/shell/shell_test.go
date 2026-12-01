@@ -61,3 +61,39 @@ func TestREPL(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out.String())
 	}
 }
+
+func TestExitBuiltin(t *testing.T) {
+	tests := []struct {
+		name         string
+		input        string
+		expectedOut  string
+		expectedCode int
+	}{
+		{
+			name:         "exit after invalid command",
+			input:        "invalid_command_1\nexit\nextra_command\n",
+			expectedOut:  "$ invalid_command_1: command not found\n$ ",
+			expectedCode: 0,
+		},
+		{
+			name:         "exit with explicit status code",
+			input:        "exit 42\n",
+			expectedOut:  "$ ",
+			expectedCode: 42,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var out, errOut bytes.Buffer
+			s := New(strings.NewReader(tc.input), &out, &errOut)
+			code := s.Run()
+			if code != tc.expectedCode {
+				t.Fatalf("expected exit code %d, got %d", tc.expectedCode, code)
+			}
+			if out.String() != tc.expectedOut {
+				t.Fatalf("expected stdout %q, got %q", tc.expectedOut, out.String())
+			}
+		})
+	}
+}
