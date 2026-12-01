@@ -72,3 +72,21 @@ func TestProgrammableSingleCompletion(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestProgrammableNoCompletions(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "empty_completer")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexit 0\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "complete -C " + script + " docker\ndocker xyz\t\nexit\n"
+	out, _, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expected := "$ complete -C " + script + " docker\n$ docker xyz\x07\n$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
