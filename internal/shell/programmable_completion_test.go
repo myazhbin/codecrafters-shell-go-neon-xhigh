@@ -185,3 +185,45 @@ esac
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestCompleteUnregister(t *testing.T) {
+	origWd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(origWd) }()
+
+	emptyDir := t.TempDir()
+	scriptDir := t.TempDir()
+	script := filepath.Join(scriptDir, "git_completer")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho checkout\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(emptyDir); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "complete -C " + script + " mygit\n" +
+		"complete -r mygit\n" +
+		"complete -r nonexistent\n" +
+		"complete -p mygit\n" +
+		"mygit \t\n" +
+		"exit\n"
+	out, errOut, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expectedOut := "$ complete -C " + script + " mygit\n" +
+		"$ complete -r mygit\n" +
+		"$ complete -r nonexistent\n" +
+		"$ complete -p mygit\n" +
+		"$ mygit \x07\n" +
+		"$ exit\n"
+	if out != expectedOut {
+		t.Fatalf("expected stdout %q, got %q", expectedOut, out)
+	}
+	expectedErr := "complete: mygit: no completion specification\nmygit: command not found\n"
+	if errOut != expectedErr {
+		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
+	}
+}

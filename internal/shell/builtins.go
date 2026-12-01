@@ -121,6 +121,16 @@ func builtinComplete(s *Shell, args []string, out, errOut io.Writer) int {
 			}
 		}
 		return 0
+
+	case "-r":
+		if len(args) == 1 {
+			clear(s.completions)
+		} else {
+			for _, cmdName := range args[1:] {
+				delete(s.completions, cmdName)
+			}
+		}
+		return 0
 	}
 
 	return 0
