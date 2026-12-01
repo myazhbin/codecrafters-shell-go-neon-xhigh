@@ -31,8 +31,17 @@ func (s *Shell) readHistoryFile(path string) error {
 	return nil
 }
 
+func (s *Shell) writeHistoryFile(path string) error {
+	var sb strings.Builder
+	for _, entry := range s.history {
+		sb.WriteString(entry)
+		sb.WriteByte('\n')
+	}
+	return os.WriteFile(path, []byte(sb.String()), 0644)
+}
+
 func builtinHistory(s *Shell, args []string, out, errOut io.Writer) int {
-	if len(args) > 0 && args[0] == "-r" {
+	if len(args) > 0 && (args[0] == "-r" || args[0] == "-w") {
 		path := os.Getenv("HISTFILE")
 		if len(args) > 1 {
 			path = args[1]
@@ -40,7 +49,13 @@ func builtinHistory(s *Shell, args []string, out, errOut io.Writer) int {
 		if path == "" {
 			return 0
 		}
-		if err := s.readHistoryFile(path); err != nil {
+		var err error
+		if args[0] == "-r" {
+			err = s.readHistoryFile(path)
+		} else {
+			err = s.writeHistoryFile(path)
+		}
+		if err != nil {
 			fmt.Fprintf(errOut, "history: %s: %v\n", path, err)
 			return 1
 		}
