@@ -50,3 +50,16 @@ func TestBuiltinCompletion(t *testing.T) {
 		})
 	}
 }
+
+func TestCompletionWithArguments(t *testing.T) {
+	input := "ech\thello\nech\tfoo bar\nexi\t0\n"
+	expected := "$ echo hello\nhello\n$ echo foo bar\nfoo bar\n$ exit 0\n"
+
+	out, errOut, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
