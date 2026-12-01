@@ -15,6 +15,16 @@ func (s *Shell) addHistory(line string) {
 	s.history = append(s.history, line)
 }
 
+func (s *Shell) loadStartupHistory() {
+	path := os.Getenv("HISTFILE")
+	if path == "" {
+		return
+	}
+	if err := s.readHistoryFile(path); err == nil {
+		s.historySavedIdx = len(s.history)
+	}
+}
+
 func (s *Shell) readHistoryFile(path string) error {
 	data, err := os.ReadFile(path)
 	if err != nil {

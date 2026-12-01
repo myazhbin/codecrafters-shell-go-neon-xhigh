@@ -18,6 +18,7 @@ func TestHistoryBuiltinRegistered(t *testing.T) {
 }
 
 func TestHistoryListing(t *testing.T) {
+	t.Setenv("HISTFILE", "")
 	input := "echo hello\necho world\ninvalid_command\nhistory\nexit\n"
 	out, errOut, code := runShell(t, input)
 	if code != 0 {
@@ -186,5 +187,26 @@ func TestHistoryAppendToFile(t *testing.T) {
 		"history -a " + histPath + "\n"
 	if string(data) != expected {
 		t.Fatalf("expected file %q, got %q", expected, string(data))
+	}
+}
+
+func TestHistoryReadOnStartup(t *testing.T) {
+	dir := t.TempDir()
+	histPath := filepath.Join(dir, "startup_hist.txt")
+	if err := os.WriteFile(histPath, []byte("echo hello\necho world\n\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HISTFILE", histPath)
+
+	out, errOut, code := runShell(t, "history\nexit\n")
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expected := "$     1  echo hello\n" +
+		"    2  echo world\n" +
+		"    3  history\n" +
+		"$ "
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }

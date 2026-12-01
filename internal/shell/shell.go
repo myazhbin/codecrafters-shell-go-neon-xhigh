@@ -39,6 +39,7 @@ func New(in io.Reader, out, errOut io.Writer) *Shell {
 
 // Run executes the shell REPL loop and returns the exit status code.
 func (s *Shell) Run() int {
+	s.loadStartupHistory()
 	interactive := s.isInteractive()
 	var reader *bufio.Reader
 	if !interactive {
