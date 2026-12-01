@@ -210,3 +210,23 @@ func TestHistoryReadOnStartup(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestHistoryWriteOnExit(t *testing.T) {
+	dir := t.TempDir()
+	histPath := filepath.Join(dir, "exit_hist.txt")
+	t.Setenv("HISTFILE", histPath)
+
+	_, errOut, code := runShell(t, "echo hello\necho world\nexit\n")
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+
+	data, err := os.ReadFile(histPath)
+	if err != nil {
+		t.Fatalf("failed reading history file: %v", err)
+	}
+	expected := "echo hello\necho world\nexit\n"
+	if string(data) != expected {
+		t.Fatalf("expected file %q, got %q", expected, string(data))
+	}
+}

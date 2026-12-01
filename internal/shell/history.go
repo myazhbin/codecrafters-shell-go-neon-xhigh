@@ -25,6 +25,14 @@ func (s *Shell) loadStartupHistory() {
 	}
 }
 
+func (s *Shell) saveExitHistory() {
+	path := os.Getenv("HISTFILE")
+	if path == "" {
+		return
+	}
+	_ = s.appendHistoryFile(path)
+}
+
 func (s *Shell) readHistoryFile(path string) error {
 	data, err := os.ReadFile(path)
 	if err != nil {

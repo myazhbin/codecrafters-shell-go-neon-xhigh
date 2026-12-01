@@ -8,6 +8,11 @@ import (
 	"testing"
 )
 
+func TestMain(m *testing.M) {
+	_ = os.Unsetenv("HISTFILE")
+	os.Exit(m.Run())
+}
+
 func runShell(t *testing.T, input string) (string, string, int) {
 	t.Helper()
 	var out, errOut bytes.Buffer
