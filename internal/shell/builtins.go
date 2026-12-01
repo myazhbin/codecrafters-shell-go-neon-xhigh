@@ -87,5 +87,25 @@ func builtinCd(s *Shell, args []string, out, errOut io.Writer) int {
 }
 
 func builtinComplete(s *Shell, args []string, out, errOut io.Writer) int {
+	if len(args) == 0 {
+		return 0
+	}
+
+	if args[0] == "-p" {
+		if len(args) >= 2 {
+			exitCode := 0
+			for _, cmdName := range args[1:] {
+				if completer, ok := s.completions[cmdName]; ok {
+					fmt.Fprintf(out, "complete -C '%s' %s\n", completer, cmdName)
+				} else {
+					fmt.Fprintf(errOut, "complete: %s: no completion specification\n", cmdName)
+					exitCode = 1
+				}
+			}
+			return exitCode
+		}
+		return 0
+	}
+
 	return 0
 }

@@ -12,3 +12,17 @@ func TestCompleteBuiltinRegistered(t *testing.T) {
 		t.Fatalf("expected %q, got %q", expected, out)
 	}
 }
+
+func TestCompletePrintMissingSpecification(t *testing.T) {
+	out, errOut, code := runShell(t, "complete -p git\nexit\n")
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	if out != "$ $ " {
+		t.Fatalf("expected stdout %q, got %q", "$ $ ", out)
+	}
+	expectedErr := "complete: git: no completion specification\n"
+	if errOut != expectedErr {
+		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
+	}
+}

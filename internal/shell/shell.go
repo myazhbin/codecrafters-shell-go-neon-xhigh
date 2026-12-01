@@ -14,6 +14,7 @@ type Shell struct {
 	out             io.Writer
 	err             io.Writer
 	builtins        map[string]builtinFunc
+	completions     map[string]string
 	shouldExit      bool
 	exitCode        int
 	interactiveTest bool
@@ -22,9 +23,10 @@ type Shell struct {
 // New creates a new Shell with the given I/O streams.
 func New(in io.Reader, out, errOut io.Writer) *Shell {
 	s := &Shell{
-		in:  in,
-		out: out,
-		err: errOut,
+		in:          in,
+		out:         out,
+		err:         errOut,
+		completions: make(map[string]string),
 	}
 	s.initBuiltins()
 	return s
