@@ -2,6 +2,8 @@ package shell
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -77,5 +79,31 @@ func TestMissingCompletions(t *testing.T) {
 	expectedErr := "xyz: command not found\n"
 	if errOut != expectedErr {
 		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
+	}
+}
+
+func TestExecutableCompletion(t *testing.T) {
+	dir := t.TempDir()
+	missingDir := filepath.Join(t.TempDir(), "nonexistent")
+
+	exePath := filepath.Join(dir, "custom_executable")
+	if err := os.WriteFile(exePath, []byte("#!/bin/sh\necho ran\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	nonExecPath := filepath.Join(dir, "custom_nonexec")
+	if err := os.WriteFile(nonExecPath, []byte("text"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", strings.Join([]string{missingDir, dir}, string(os.PathListSeparator)))
+
+	input := "custom\t\nexit\n"
+	out, errOut, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expected := "$ custom_executable \nran\n$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
