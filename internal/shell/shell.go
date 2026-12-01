@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 )
 
@@ -54,20 +55,49 @@ func (s *Shell) Run() int {
 }
 
 func (s *Shell) evalLine(line string) {
-	args := ParseArgs(line)
-	if len(args) == 0 {
+	cmd := ParseCommand(line)
+	if len(cmd.Args) == 0 {
 		return
 	}
 
-	cmd := args[0]
-	if fn, ok := s.builtins[cmd]; ok {
-		fn(s, args[1:], s.out, s.err)
+	out := s.out
+	errOut := s.err
+	var openedFiles []*os.File
+	defer func() {
+		for _, f := range openedFiles {
+			_ = f.Close()
+		}
+	}()
+
+	for _, r := range cmd.Redirects {
+		flags := os.O_CREATE | os.O_WRONLY
+		if r.Append {
+			flags |= os.O_APPEND
+		} else {
+			flags |= os.O_TRUNC
+		}
+		f, err := os.OpenFile(r.Path, flags, 0644)
+		if err != nil {
+			fmt.Fprintf(s.err, "%s: %v\n", r.Path, err)
+			return
+		}
+		openedFiles = append(openedFiles, f)
+		if r.FD == 2 {
+			errOut = f
+		} else {
+			out = f
+		}
+	}
+
+	name := cmd.Args[0]
+	if fn, ok := s.builtins[name]; ok {
+		fn(s, cmd.Args[1:], out, errOut)
 		return
 	}
 
-	if found, _ := s.runExternal(cmd, args[1:], s.in, s.out, s.err); found {
+	if found, _ := s.runExternal(name, cmd.Args[1:], s.in, out, errOut); found {
 		return
 	}
 
-	fmt.Fprintf(s.out, "%s: command not found\n", cmd)
+	fmt.Fprintf(errOut, "%s: command not found\n", name)
 }

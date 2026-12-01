@@ -18,35 +18,42 @@ func runShell(t *testing.T, input string) (string, string, int) {
 
 func TestHandleInvalidCommand(t *testing.T) {
 	tests := []struct {
-		name     string
-		input    string
-		expected string
+		name        string
+		input       string
+		expectedOut string
+		expectedErr string
 	}{
 		{
-			name:     "simple invalid command",
-			input:    "xyz\n",
-			expected: "$ xyz: command not found\n$ ",
+			name:        "simple invalid command",
+			input:       "xyz\n",
+			expectedOut: "$ $ ",
+			expectedErr: "xyz: command not found\n",
 		},
 		{
-			name:     "invalid command with CRLF",
-			input:    "invalid_cmd\r\n",
-			expected: "$ invalid_cmd: command not found\n$ ",
+			name:        "invalid command with CRLF",
+			input:       "invalid_cmd\r\n",
+			expectedOut: "$ $ ",
+			expectedErr: "invalid_cmd: command not found\n",
 		},
 		{
-			name:     "empty EOF",
-			input:    "",
-			expected: "$ ",
+			name:        "empty EOF",
+			input:       "",
+			expectedOut: "$ ",
+			expectedErr: "",
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			out, _, code := runShell(t, tc.input)
+			out, errOut, code := runShell(t, tc.input)
 			if code != 0 {
 				t.Fatalf("expected exit code 0, got %d", code)
 			}
-			if out != tc.expected {
-				t.Fatalf("expected stdout %q, got %q", tc.expected, out)
+			if out != tc.expectedOut {
+				t.Fatalf("expected stdout %q, got %q", tc.expectedOut, out)
+			}
+			if errOut != tc.expectedErr {
+				t.Fatalf("expected stderr %q, got %q", tc.expectedErr, errOut)
 			}
 		})
 	}
@@ -54,17 +61,20 @@ func TestHandleInvalidCommand(t *testing.T) {
 
 func TestREPL(t *testing.T) {
 	input := "invalid_command_1\ninvalid_command_2\ninvalid_command_3\n"
-	expected := "$ invalid_command_1: command not found\n" +
-		"$ invalid_command_2: command not found\n" +
-		"$ invalid_command_3: command not found\n" +
-		"$ "
+	expectedOut := "$ $ $ $ "
+	expectedErr := "invalid_command_1: command not found\n" +
+		"invalid_command_2: command not found\n" +
+		"invalid_command_3: command not found\n"
 
-	out, _, code := runShell(t, input)
+	out, errOut, code := runShell(t, input)
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d", code)
 	}
-	if out != expected {
-		t.Fatalf("expected stdout %q, got %q", expected, out)
+	if out != expectedOut {
+		t.Fatalf("expected stdout %q, got %q", expectedOut, out)
+	}
+	if errOut != expectedErr {
+		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
 	}
 }
 
@@ -73,30 +83,36 @@ func TestExitBuiltin(t *testing.T) {
 		name         string
 		input        string
 		expectedOut  string
+		expectedErr  string
 		expectedCode int
 	}{
 		{
 			name:         "exit after invalid command",
 			input:        "invalid_command_1\nexit\nextra_command\n",
-			expectedOut:  "$ invalid_command_1: command not found\n$ ",
+			expectedOut:  "$ $ ",
+			expectedErr:  "invalid_command_1: command not found\n",
 			expectedCode: 0,
 		},
 		{
 			name:         "exit with explicit status code",
 			input:        "exit 42\n",
 			expectedOut:  "$ ",
+			expectedErr:  "",
 			expectedCode: 42,
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			out, _, code := runShell(t, tc.input)
+			out, errOut, code := runShell(t, tc.input)
 			if code != tc.expectedCode {
 				t.Fatalf("expected exit code %d, got %d", tc.expectedCode, code)
 			}
 			if out != tc.expectedOut {
 				t.Fatalf("expected stdout %q, got %q", tc.expectedOut, out)
+			}
+			if errOut != tc.expectedErr {
+				t.Fatalf("expected stderr %q, got %q", tc.expectedErr, errOut)
 			}
 		})
 	}
@@ -187,9 +203,13 @@ func TestRunExternalProgram(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
 	}
-	expected := "$ args:hello|world\n$ missing_prog: command not found\n$ "
-	if out != expected {
-		t.Fatalf("expected %q, got %q", expected, out)
+	expectedOut := "$ args:hello|world\n$ $ "
+	if out != expectedOut {
+		t.Fatalf("expected stdout %q, got %q", expectedOut, out)
+	}
+	expectedErr := "missing_prog: command not found\n"
+	if errOut != expectedErr {
+		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
 	}
 }
 
