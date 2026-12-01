@@ -1,6 +1,10 @@
 package shell
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestCompleteBuiltinRegistered(t *testing.T) {
 	out, errOut, code := runShell(t, "type complete\nexit\n")
@@ -48,5 +52,23 @@ func TestCompleteRegisterAndDisplay(t *testing.T) {
 	expectedErr := "complete: unknown: no completion specification\n"
 	if errOut != expectedErr {
 		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
+	}
+}
+
+func TestProgrammableSingleCompletion(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "docker_completer")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho run\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "complete -C " + script + " docker\ndocker \t\nexit\n"
+	out, _, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expected := "$ complete -C " + script + " docker\n$ docker run \n$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }

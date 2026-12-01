@@ -3,6 +3,7 @@ package shell
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -114,6 +115,17 @@ func (s *Shell) handleTab(buf []byte, tabCount int) ([]byte, int) {
 		return s.applySimpleCompletions(buf, prefix, matches, tabCount)
 	}
 
+	// Check programmable completion first
+	trimmedLeft := strings.TrimLeft(line, " \t")
+	firstSpace := strings.IndexAny(trimmedLeft, " \t")
+	if firstSpace != -1 {
+		cmdName := trimmedLeft[:firstSpace]
+		if completer, ok := s.completions[cmdName]; ok {
+			arg := line[lastSpace+1:]
+			return s.handleProgrammableCompletion(buf, completer, cmdName, line, arg, tabCount)
+		}
+	}
+
 	// Argument (filename) completion
 	arg := line[lastSpace+1:]
 	_, basePrefix, matches := fileMatches(arg)
@@ -192,4 +204,36 @@ func (s *Shell) applySimpleCompletions(buf []byte, prefix string, matches []stri
 
 	fmt.Fprintf(s.out, "\n%s\n$ %s", strings.Join(matches, "  "), string(buf))
 	return buf, tabCount
+}
+
+func (s *Shell) runCompleter(completer, cmdName, line, currentWord, prevWord string) []string {
+	exePath := completer
+	if resolved, ok := findExecutable(completer); ok {
+		exePath = resolved
+	}
+
+	cmd := exec.Command(exePath, cmdName, currentWord, prevWord)
+	out, err := cmd.Output()
+	if err != nil && len(out) == 0 {
+		return nil
+	}
+
+	rawLines := strings.Split(string(out), "\n")
+	var candidates []string
+	seen := make(map[string]bool)
+	for _, l := range rawLines {
+		l = strings.TrimRight(l, "\r")
+		if l == "" || seen[l] {
+			continue
+		}
+		seen[l] = true
+		candidates = append(candidates, l)
+	}
+	sort.Strings(candidates)
+	return candidates
+}
+
+func (s *Shell) handleProgrammableCompletion(buf []byte, completer, cmdName, line, arg string, tabCount int) ([]byte, int) {
+	candidates := s.runCompleter(completer, cmdName, line, arg, cmdName)
+	return s.applySimpleCompletions(buf, arg, candidates, tabCount)
 }
