@@ -131,3 +131,36 @@ func TestAppendStdout(t *testing.T) {
 		t.Fatalf("expected %q, got %q", expected, string(data))
 	}
 }
+
+func TestAppendStderr(t *testing.T) {
+	dir := t.TempDir()
+	errFile := filepath.Join(dir, "errors.txt")
+	missing1 := filepath.Join(dir, "missing1")
+	missing2 := filepath.Join(dir, "missing2")
+
+	input := "echo James says Error 2>> " + errFile + "\n" +
+		"cat " + missing1 + " 2>> " + errFile + "\n" +
+		"cat " + missing2 + " 2>> " + errFile + "\n" +
+		"exit\n"
+
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	if errOut != "" {
+		t.Fatalf("expected empty stderr, got %q", errOut)
+	}
+	expectedOut := "$ James says Error\n$ $ $ "
+	if out != expectedOut {
+		t.Fatalf("expected stdout %q, got %q", expectedOut, out)
+	}
+
+	data, err := os.ReadFile(errFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := string(data)
+	if !strings.Contains(content, "missing1") || !strings.Contains(content, "missing2") {
+		t.Fatalf("expected both errors appended in errFile, got %q", content)
+	}
+}
