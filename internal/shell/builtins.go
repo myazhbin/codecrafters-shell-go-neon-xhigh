@@ -22,6 +22,7 @@ func (s *Shell) initBuiltins() {
 		"complete": builtinComplete,
 		"jobs":     builtinJobs,
 		"history":  builtinHistory,
+		"declare":  builtinDeclare,
 	}
 }
 
