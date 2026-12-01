@@ -249,7 +249,7 @@ func (s *Shell) handleProgrammableCompletion(buf []byte, completer, cmdName, lin
 	lastSpace := strings.LastIndexAny(line, " \t")
 	before := strings.Fields(line[:lastSpace])
 	prevWord := ""
-	if len(before) >= 2 {
+	if len(before) >= 1 {
 		prevWord = before[len(before)-1]
 	}
 

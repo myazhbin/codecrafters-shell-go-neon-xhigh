@@ -97,7 +97,7 @@ func TestProgrammableCompletionArgs(t *testing.T) {
 	body := `#!/bin/sh
 if [ "$1" = "mygit" ] && [ "$2" = "set" ] && [ "$3" = "remote" ]; then
   echo "set-url"
-elif [ "$1" = "mygit" ] && [ "$2" = "" ] && [ "$3" = "" ]; then
+elif [ "$1" = "mygit" ] && [ "$2" = "" ] && [ "$3" = "mygit" ]; then
   echo "status"
 fi
 `
