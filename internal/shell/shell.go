@@ -16,7 +16,7 @@ type Shell struct {
 	err             io.Writer
 	builtins        map[string]builtinFunc
 	completions     map[string]string
-	vars            map[string]string
+	vars            map[string]shellVar
 	jobsMu          sync.Mutex
 	jobs             []*Job
 	history          []string
@@ -33,7 +33,7 @@ func New(in io.Reader, out, errOut io.Writer) *Shell {
 		out:         out,
 		err:         errOut,
 		completions: make(map[string]string),
-		vars:        make(map[string]string),
+		vars:        make(map[string]shellVar),
 	}
 	s.initBuiltins()
 	return s
