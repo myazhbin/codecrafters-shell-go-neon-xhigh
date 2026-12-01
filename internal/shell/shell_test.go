@@ -2,9 +2,19 @@ package shell
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func runShell(t *testing.T, input string) (string, string, int) {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	s := New(strings.NewReader(input), &out, &errOut)
+	code := s.Run()
+	return out.String(), errOut.String(), code
+}
 
 func TestHandleInvalidCommand(t *testing.T) {
 	tests := []struct {
@@ -31,14 +41,12 @@ func TestHandleInvalidCommand(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			var out, errOut bytes.Buffer
-			s := New(strings.NewReader(tc.input), &out, &errOut)
-			code := s.Run()
+			out, _, code := runShell(t, tc.input)
 			if code != 0 {
 				t.Fatalf("expected exit code 0, got %d", code)
 			}
-			if out.String() != tc.expected {
-				t.Fatalf("expected stdout %q, got %q", tc.expected, out.String())
+			if out != tc.expected {
+				t.Fatalf("expected stdout %q, got %q", tc.expected, out)
 			}
 		})
 	}
@@ -51,14 +59,12 @@ func TestREPL(t *testing.T) {
 		"$ invalid_command_3: command not found\n" +
 		"$ "
 
-	var out, errOut bytes.Buffer
-	s := New(strings.NewReader(input), &out, &errOut)
-	code := s.Run()
+	out, _, code := runShell(t, input)
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d", code)
 	}
-	if out.String() != expected {
-		t.Fatalf("expected stdout %q, got %q", expected, out.String())
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
 
@@ -85,14 +91,12 @@ func TestExitBuiltin(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			var out, errOut bytes.Buffer
-			s := New(strings.NewReader(tc.input), &out, &errOut)
-			code := s.Run()
+			out, _, code := runShell(t, tc.input)
 			if code != tc.expectedCode {
 				t.Fatalf("expected exit code %d, got %d", tc.expectedCode, code)
 			}
-			if out.String() != tc.expectedOut {
-				t.Fatalf("expected stdout %q, got %q", tc.expectedOut, out.String())
+			if out != tc.expectedOut {
+				t.Fatalf("expected stdout %q, got %q", tc.expectedOut, out)
 			}
 		})
 	}
@@ -102,14 +106,12 @@ func TestEchoBuiltin(t *testing.T) {
 	input := "echo hello world\necho one two three\necho\nexit\n"
 	expected := "$ hello world\n$ one two three\n$ \n$ "
 
-	var out, errOut bytes.Buffer
-	s := New(strings.NewReader(input), &out, &errOut)
-	code := s.Run()
+	out, _, code := runShell(t, input)
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d", code)
 	}
-	if out.String() != expected {
-		t.Fatalf("expected stdout %q, got %q", expected, out.String())
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
 
@@ -121,13 +123,56 @@ func TestTypeBuiltin(t *testing.T) {
 		"$ invalid_command: not found\n" +
 		"$ "
 
-	var out, errOut bytes.Buffer
-	s := New(strings.NewReader(input), &out, &errOut)
-	code := s.Run()
+	out, _, code := runShell(t, input)
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d", code)
 	}
-	if out.String() != expected {
-		t.Fatalf("expected stdout %q, got %q", expected, out.String())
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
+
+func TestTypeLocateExecutables(t *testing.T) {
+	dir1 := t.TempDir()
+	dir2 := t.TempDir()
+	missingDir := filepath.Join(t.TempDir(), "does_not_exist")
+
+	// Non-executable file in dir1, executable file with same name in dir2
+	nonExec := filepath.Join(dir1, "mytool")
+	if err := os.WriteFile(nonExec, []byte("#!/bin/sh\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	execInDir2 := filepath.Join(dir2, "mytool")
+	if err := os.WriteFile(execInDir2, []byte("#!/bin/sh\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Executable named "echo" should still report as shell builtin
+	echoExec := filepath.Join(dir1, "echo")
+	if err := os.WriteFile(echoExec, []byte("#!/bin/sh\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Non-executable only
+	nonExecOnly := filepath.Join(dir1, "noexec")
+	if err := os.WriteFile(nonExecOnly, []byte("text"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", strings.Join([]string{missingDir, dir1, dir2}, string(os.PathListSeparator)))
+
+	input := "type mytool\ntype echo\ntype noexec\ntype missing_cmd\nexit\n"
+	expected := "$ mytool is " + execInDir2 + "\n" +
+		"$ echo is a shell builtin\n" +
+		"$ noexec: not found\n" +
+		"$ missing_cmd: not found\n" +
+		"$ "
+
+	out, _, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }

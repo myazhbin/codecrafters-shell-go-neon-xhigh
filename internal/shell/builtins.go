@@ -41,6 +41,10 @@ func builtinType(s *Shell, args []string, out, errOut io.Writer) int {
 			fmt.Fprintf(out, "%s is a shell builtin\n", name)
 			continue
 		}
+		if fullPath, ok := findExecutable(name); ok {
+			fmt.Fprintf(out, "%s is %s\n", name, fullPath)
+			continue
+		}
 		fmt.Fprintf(out, "%s: not found\n", name)
 		exitCode = 1
 	}
