@@ -248,3 +248,35 @@ func TestParseBackslashWithinDoubleQuotes(t *testing.T) {
 		})
 	}
 }
+
+func TestQuotedExecutable(t *testing.T) {
+	dir := t.TempDir()
+	dataFile := filepath.Join(dir, "data.txt")
+	if err := os.WriteFile(dataFile, []byte("secret-content\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	exe1 := filepath.Join(dir, `exe with "quotes"`)
+	exe2 := filepath.Join(dir, `exe with 'single quotes'`)
+	script := "#!/bin/sh\ncat \"$1\"\n"
+	if err := os.WriteFile(exe1, []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exe2, []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	input := `'exe with "quotes"' ` + dataFile + "\n" +
+		`"exe with 'single quotes'" ` + dataFile + "\n" +
+		"exit\n"
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	expected := "$ secret-content\n$ secret-content\n$ "
+	if out != expected {
+		t.Fatalf("expected %q, got %q", expected, out)
+	}
+}
