@@ -23,17 +23,25 @@ func New(in io.Reader, out, errOut io.Writer) *Shell {
 	}
 }
 
-// Run executes the shell.
+// Run executes the shell REPL loop and returns the exit status code.
 func (s *Shell) Run() int {
-	fmt.Fprint(s.out, "$ ")
-
 	reader := bufio.NewReader(s.in)
-	line, err := reader.ReadString('\n')
-	if err != nil && len(line) == 0 {
-		return 0
-	}
 
-	command := strings.TrimRight(line, "\r\n")
-	fmt.Fprintf(s.out, "%s: command not found\n", command)
-	return 0
+	for {
+		fmt.Fprint(s.out, "$ ")
+
+		line, err := reader.ReadString('\n')
+		if err != nil && len(line) == 0 {
+			return 0
+		}
+
+		command := strings.TrimRight(line, "\r\n")
+		if command != "" {
+			fmt.Fprintf(s.out, "%s: command not found\n", command)
+		}
+
+		if err != nil {
+			return 0
+		}
+	}
 }

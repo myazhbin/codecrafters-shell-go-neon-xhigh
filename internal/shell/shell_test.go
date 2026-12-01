@@ -15,12 +15,12 @@ func TestHandleInvalidCommand(t *testing.T) {
 		{
 			name:     "simple invalid command",
 			input:    "xyz\n",
-			expected: "$ xyz: command not found\n",
+			expected: "$ xyz: command not found\n$ ",
 		},
 		{
 			name:     "invalid command with CRLF",
 			input:    "invalid_cmd\r\n",
-			expected: "$ invalid_cmd: command not found\n",
+			expected: "$ invalid_cmd: command not found\n$ ",
 		},
 		{
 			name:     "empty EOF",
@@ -41,5 +41,23 @@ func TestHandleInvalidCommand(t *testing.T) {
 				t.Fatalf("expected stdout %q, got %q", tc.expected, out.String())
 			}
 		})
+	}
+}
+
+func TestREPL(t *testing.T) {
+	input := "invalid_command_1\ninvalid_command_2\ninvalid_command_3\n"
+	expected := "$ invalid_command_1: command not found\n" +
+		"$ invalid_command_2: command not found\n" +
+		"$ invalid_command_3: command not found\n" +
+		"$ "
+
+	var out, errOut bytes.Buffer
+	s := New(strings.NewReader(input), &out, &errOut)
+	code := s.Run()
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	if out.String() != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out.String())
 	}
 }
