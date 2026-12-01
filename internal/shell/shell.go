@@ -75,7 +75,17 @@ func (s *Shell) Run() int {
 }
 
 func (s *Shell) evalLine(line string) {
-	cmd := ParseCommand(line)
+	pl := ParsePipeline(line)
+	if len(pl.Commands) == 0 {
+		return
+	}
+
+	if len(pl.Commands) > 1 {
+		s.runPipeline(pl.Commands)
+		return
+	}
+
+	cmd := pl.Commands[0]
 	if len(cmd.Args) == 0 {
 		return
 	}

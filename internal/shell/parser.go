@@ -8,6 +8,7 @@ const (
 	tokenWord tokenKind = iota
 	tokenRedir
 	tokenAmp
+	tokenPipe
 )
 
 type token struct {
@@ -28,6 +29,12 @@ type Redirection struct {
 type Command struct {
 	Args       []string
 	Redirects  []Redirection
+	Background bool
+}
+
+// Pipeline represents one or more commands connected by pipes (|).
+type Pipeline struct {
+	Commands   []Command
 	Background bool
 }
 
@@ -111,6 +118,9 @@ func tokenize(line string) []token {
 		case '&':
 			flushWord()
 			tokens = append(tokens, token{kind: tokenAmp})
+		case '|':
+			flushWord()
+			tokens = append(tokens, token{kind: tokenPipe})
 		default:
 			cur.WriteByte(ch)
 			inToken = true
@@ -121,14 +131,8 @@ func tokenize(line string) []token {
 	return tokens
 }
 
-// ParseCommand parses a command line into arguments and redirections.
-func ParseCommand(line string) Command {
-	tokens := tokenize(line)
+func parseCommandTokens(tokens []token) Command {
 	var cmd Command
-	if len(tokens) > 0 && tokens[len(tokens)-1].kind == tokenAmp {
-		cmd.Background = true
-		tokens = tokens[:len(tokens)-1]
-	}
 	for i := 0; i < len(tokens); i++ {
 		tok := tokens[i]
 		if tok.kind == tokenRedir {
@@ -147,6 +151,38 @@ func ParseCommand(line string) Command {
 		}
 	}
 	return cmd
+}
+
+// ParsePipeline parses a command line into a pipeline of commands.
+func ParsePipeline(line string) Pipeline {
+	tokens := tokenize(line)
+	var pl Pipeline
+	if len(tokens) > 0 && tokens[len(tokens)-1].kind == tokenAmp {
+		pl.Background = true
+		tokens = tokens[:len(tokens)-1]
+	}
+
+	start := 0
+	for i := 0; i <= len(tokens); i++ {
+		if i == len(tokens) || tokens[i].kind == tokenPipe {
+			seg := parseCommandTokens(tokens[start:i])
+			if len(seg.Args) > 0 || len(seg.Redirects) > 0 {
+				seg.Background = pl.Background
+				pl.Commands = append(pl.Commands, seg)
+			}
+			start = i + 1
+		}
+	}
+	return pl
+}
+
+// ParseCommand parses a command line into arguments and redirections.
+func ParseCommand(line string) Command {
+	pl := ParsePipeline(line)
+	if len(pl.Commands) == 0 {
+		return Command{Background: pl.Background}
+	}
+	return pl.Commands[0]
 }
 
 // ParseArgs splits a command line into arguments, respecting shell quoting rules.
