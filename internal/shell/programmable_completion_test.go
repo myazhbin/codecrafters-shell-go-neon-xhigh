@@ -142,3 +142,22 @@ fi
 		t.Fatalf("COMP_LINE leaked into shell environment")
 	}
 }
+
+func TestProgrammableMultipleCandidates(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "multi_completer")
+	body := "#!/bin/sh\nprintf 'push\\nadd\\ncommit\\n'\n"
+	if err := os.WriteFile(script, []byte(body), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "complete -C " + script + " mygit\nmygit \t\t\nexit\n"
+	out, _, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expected := "$ complete -C " + script + " mygit\n$ mygit \x07\nadd  commit  push\n$ mygit \n$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
