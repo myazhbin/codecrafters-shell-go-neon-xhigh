@@ -104,3 +104,30 @@ func TestRedirectStderr(t *testing.T) {
 		t.Fatalf("expected cat error in errFile2, got %q", string(data2))
 	}
 }
+
+func TestAppendStdout(t *testing.T) {
+	dir := t.TempDir()
+	outFile := filepath.Join(dir, "append.txt")
+
+	input := "echo first >> " + outFile + "\n" +
+		"echo second 1>> " + outFile + "\n" +
+		"echo third >> " + outFile + "\n" +
+		"exit\n"
+
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d (stderr=%q)", code, errOut)
+	}
+	if out != "$ $ $ $ " {
+		t.Fatalf("expected only prompts on stdout, got %q", out)
+	}
+
+	data, err := os.ReadFile(outFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := "first\nsecond\nthird\n"
+	if string(data) != expected {
+		t.Fatalf("expected %q, got %q", expected, string(data))
+	}
+}
