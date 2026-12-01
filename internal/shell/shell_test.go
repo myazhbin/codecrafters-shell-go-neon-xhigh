@@ -112,3 +112,22 @@ func TestEchoBuiltin(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out.String())
 	}
 }
+
+func TestTypeBuiltin(t *testing.T) {
+	input := "type echo\ntype exit\ntype type\ntype invalid_command\nexit\n"
+	expected := "$ echo is a shell builtin\n" +
+		"$ exit is a shell builtin\n" +
+		"$ type is a shell builtin\n" +
+		"$ invalid_command: not found\n" +
+		"$ "
+
+	var out, errOut bytes.Buffer
+	s := New(strings.NewReader(input), &out, &errOut)
+	code := s.Run()
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	if out.String() != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out.String())
+	}
+}
