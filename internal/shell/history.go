@@ -1,6 +1,9 @@
 package shell
 
-import "io"
+import (
+	"fmt"
+	"io"
+)
 
 func (s *Shell) addHistory(line string) {
 	if line == "" {
@@ -10,5 +13,8 @@ func (s *Shell) addHistory(line string) {
 }
 
 func builtinHistory(s *Shell, args []string, out, errOut io.Writer) int {
+	for i, entry := range s.history {
+		fmt.Fprintf(out, "%5d  %s\n", i+1, entry)
+	}
 	return 0
 }
