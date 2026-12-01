@@ -329,3 +329,32 @@ func TestPartialFileCompletions(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestMultiArgumentCompletions(t *testing.T) {
+	origWd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(origWd) }()
+
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "bar"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "foo"), []byte("hello"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "echo \t\tb\t f\tx\t\nexit\n"
+	out, _, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expected := "$ echo \x07\nbar/  foo\n$ echo bar/ foo x\x07\nbar/ foo x\n$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
