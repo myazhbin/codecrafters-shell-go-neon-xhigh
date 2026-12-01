@@ -24,6 +24,9 @@ func ParseArgs(line string) []string {
 		if inDouble {
 			if ch == '"' {
 				inDouble = false
+			} else if ch == '\\' && i+1 < len(line) && (line[i+1] == '"' || line[i+1] == '\\') {
+				i++
+				cur.WriteByte(line[i])
 			} else {
 				cur.WriteByte(ch)
 			}

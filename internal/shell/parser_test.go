@@ -200,3 +200,51 @@ func TestParseBackslashWithinSingleQuotes(t *testing.T) {
 		})
 	}
 }
+
+func TestParseBackslashWithinDoubleQuotes(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected []string
+	}{
+		{
+			name:     "escaped backslash inside double quotes",
+			input:    `echo "A \\ escapes itself"`,
+			expected: []string{"echo", `A \ escapes itself`},
+		},
+		{
+			name:     "escaped double quote inside double quotes",
+			input:    `echo "A \" inside double quotes"`,
+			expected: []string{"echo", `A " inside double quotes`},
+		},
+		{
+			name:     "non-special backslash stays literal in double quotes",
+			input:    `echo "just'one'\\n'backslash"`,
+			expected: []string{"echo", `just'one'\n'backslash`},
+		},
+		{
+			name:     "literal backslash before n inside double quotes",
+			input:    `echo "hello\nworld"`,
+			expected: []string{"echo", `hello\nworld`},
+		},
+		{
+			name:     "mixed inside and outside double quotes",
+			input:    `echo "inside\"literal_quote."outside\"`,
+			expected: []string{"echo", `inside"literal_quote.outside"`},
+		},
+		{
+			name:     "cat with escaped double quote and backslash filenames",
+			input:    `cat /tmp/"number 1" /tmp/"doublequote \" 2" /tmp/"backslash \\ 3"`,
+			expected: []string{"cat", `/tmp/number 1`, `/tmp/doublequote " 2`, `/tmp/backslash \ 3`},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ParseArgs(tc.input)
+			if !reflect.DeepEqual(got, tc.expected) {
+				t.Fatalf("ParseArgs(%q) = %#v, want %#v", tc.input, got, tc.expected)
+			}
+		})
+	}
+}
