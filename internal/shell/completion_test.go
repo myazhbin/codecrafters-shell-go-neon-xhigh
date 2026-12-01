@@ -107,3 +107,30 @@ func TestExecutableCompletion(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestMultipleCompletions(t *testing.T) {
+	dir1 := t.TempDir()
+	dir2 := t.TempDir()
+	for _, p := range []string{
+		filepath.Join(dir1, "xyz_quz"),
+		filepath.Join(dir2, "xyz_bar"),
+		filepath.Join(dir1, "xyz_baz"),
+		filepath.Join(dir2, "xyz_bar"), // duplicate across PATH
+	} {
+		if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Setenv("PATH", strings.Join([]string{dir1, dir2}, string(os.PathListSeparator)))
+
+	input := "xyz_\t\t\nexit\n"
+	out, _, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expected := "$ xyz_\x07\nxyz_bar  xyz_baz  xyz_quz\n$ xyz_\n$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}

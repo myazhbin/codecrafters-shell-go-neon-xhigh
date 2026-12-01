@@ -43,10 +43,10 @@ func (s *Shell) commandMatches(prefix string) []string {
 	return matches
 }
 
-func (s *Shell) handleTab(buf []byte, tabCount int) []byte {
+func (s *Shell) handleTab(buf []byte, tabCount int) ([]byte, int) {
 	line := string(buf)
 	if strings.ContainsAny(line, " \t") {
-		return buf
+		return buf, 0
 	}
 
 	prefix := line
@@ -54,14 +54,21 @@ func (s *Shell) handleTab(buf []byte, tabCount int) []byte {
 
 	if len(matches) == 0 {
 		fmt.Fprint(s.out, "\x07")
-		return buf
+		return buf, 0
 	}
 
 	if len(matches) == 1 {
 		completion := matches[0][len(prefix):] + " "
 		buf = append(buf, completion...)
 		fmt.Fprint(s.out, completion)
+		return buf, 0
 	}
 
-	return buf
+	if tabCount == 1 {
+		fmt.Fprint(s.out, "\x07")
+		return buf, tabCount
+	}
+
+	fmt.Fprintf(s.out, "\n%s\n$ %s", strings.Join(matches, "  "), string(buf))
+	return buf, 0
 }

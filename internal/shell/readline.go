@@ -66,7 +66,7 @@ func (s *Shell) readLineInteractive() (string, error) {
 
 		case '\t':
 			tabCount++
-			buf = s.handleTab(buf, tabCount)
+			buf, tabCount = s.handleTab(buf, tabCount)
 
 		case 0x1b: // Escape sequence (e.g. arrow keys)
 			tabCount = 0
