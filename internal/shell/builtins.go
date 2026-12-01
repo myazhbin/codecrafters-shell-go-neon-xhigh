@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -87,22 +88,37 @@ func builtinCd(s *Shell, args []string, out, errOut io.Writer) int {
 }
 
 func builtinComplete(s *Shell, args []string, out, errOut io.Writer) int {
-	if len(args) == 0 {
+	if len(args) == 0 || (args[0] == "-p" && len(args) == 1) {
+		var cmds []string
+		for cmdName := range s.completions {
+			cmds = append(cmds, cmdName)
+		}
+		sort.Strings(cmds)
+		for _, cmdName := range cmds {
+			fmt.Fprintf(out, "complete -C '%s' %s\n", s.completions[cmdName], cmdName)
+		}
 		return 0
 	}
 
-	if args[0] == "-p" {
-		if len(args) >= 2 {
-			exitCode := 0
-			for _, cmdName := range args[1:] {
-				if completer, ok := s.completions[cmdName]; ok {
-					fmt.Fprintf(out, "complete -C '%s' %s\n", completer, cmdName)
-				} else {
-					fmt.Fprintf(errOut, "complete: %s: no completion specification\n", cmdName)
-					exitCode = 1
-				}
+	switch args[0] {
+	case "-p":
+		exitCode := 0
+		for _, cmdName := range args[1:] {
+			if completer, ok := s.completions[cmdName]; ok {
+				fmt.Fprintf(out, "complete -C '%s' %s\n", completer, cmdName)
+			} else {
+				fmt.Fprintf(errOut, "complete: %s: no completion specification\n", cmdName)
+				exitCode = 1
 			}
-			return exitCode
+		}
+		return exitCode
+
+	case "-C":
+		if len(args) >= 3 {
+			completer := args[1]
+			for _, cmdName := range args[2:] {
+				s.completions[cmdName] = completer
+			}
 		}
 		return 0
 	}

@@ -26,3 +26,27 @@ func TestCompletePrintMissingSpecification(t *testing.T) {
 		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
 	}
 }
+
+func TestCompleteRegisterAndDisplay(t *testing.T) {
+	input := "complete   -C    /path/to/git/completer   git\n" +
+		"complete -p git\n" +
+		"complete -C /path/to/docker/completer docker\n" +
+		"complete -p docker\n" +
+		"complete -p unknown\n" +
+		"exit\n"
+
+	out, errOut, code := runShell(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expectedOut := "$ $ complete -C '/path/to/git/completer' git\n" +
+		"$ $ complete -C '/path/to/docker/completer' docker\n" +
+		"$ $ "
+	if out != expectedOut {
+		t.Fatalf("expected stdout %q, got %q", expectedOut, out)
+	}
+	expectedErr := "complete: unknown: no completion specification\n"
+	if errOut != expectedErr {
+		t.Fatalf("expected stderr %q, got %q", expectedErr, errOut)
+	}
+}
