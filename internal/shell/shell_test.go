@@ -97,3 +97,18 @@ func TestExitBuiltin(t *testing.T) {
 		})
 	}
 }
+
+func TestEchoBuiltin(t *testing.T) {
+	input := "echo hello world\necho one two three\necho\nexit\n"
+	expected := "$ hello world\n$ one two three\n$ \n$ "
+
+	var out, errOut bytes.Buffer
+	s := New(strings.NewReader(input), &out, &errOut)
+	code := s.Run()
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	if out.String() != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out.String())
+	}
+}
