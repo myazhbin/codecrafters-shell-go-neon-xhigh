@@ -161,3 +161,27 @@ func TestProgrammableMultipleCandidates(t *testing.T) {
 		t.Fatalf("expected stdout %q, got %q", expected, out)
 	}
 }
+
+func TestProgrammableLCP(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "lcp_completer")
+	body := `#!/bin/sh
+case "$2" in
+  c) printf 'checkout\ncherry-pick\n' ;;
+  chec) printf 'checkout\n' ;;
+esac
+`
+	if err := os.WriteFile(script, []byte(body), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	input := "complete -C " + script + " mygit\nmygit c\tc\t\nexit\n"
+	out, _, code := runShellInteractive(t, input)
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expected := "$ complete -C " + script + " mygit\n$ mygit checkout \n$ exit\n"
+	if out != expected {
+		t.Fatalf("expected stdout %q, got %q", expected, out)
+	}
+}
