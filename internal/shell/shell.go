@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 )
 
 // Shell holds the runtime state and I/O streams for the shell.
@@ -15,6 +16,8 @@ type Shell struct {
 	err             io.Writer
 	builtins        map[string]builtinFunc
 	completions     map[string]string
+	jobsMu          sync.Mutex
+	jobs            []*Job
 	shouldExit      bool
 	exitCode        int
 	interactiveTest bool
@@ -79,11 +82,11 @@ func (s *Shell) evalLine(line string) {
 	out := s.out
 	errOut := s.err
 	var openedFiles []*os.File
-	defer func() {
+	closeFiles := func() {
 		for _, f := range openedFiles {
 			_ = f.Close()
 		}
-	}()
+	}
 
 	for _, r := range cmd.Redirects {
 		flags := os.O_CREATE | os.O_WRONLY
@@ -94,6 +97,7 @@ func (s *Shell) evalLine(line string) {
 		}
 		f, err := os.OpenFile(r.Path, flags, 0644)
 		if err != nil {
+			closeFiles()
 			fmt.Fprintf(s.err, "%s: %v\n", r.Path, err)
 			return
 		}
@@ -106,6 +110,16 @@ func (s *Shell) evalLine(line string) {
 	}
 
 	name := cmd.Args[0]
+	if cmd.Background {
+		if found := s.startBackgroundJob(line, name, cmd.Args[1:], out, errOut, openedFiles); found {
+			return
+		}
+		fmt.Fprintf(errOut, "%s: command not found\n", name)
+		return
+	}
+
+	defer closeFiles()
+
 	if fn, ok := s.builtins[name]; ok {
 		fn(s, cmd.Args[1:], out, errOut)
 		return

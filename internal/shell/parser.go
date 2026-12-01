@@ -7,6 +7,7 @@ type tokenKind int
 const (
 	tokenWord tokenKind = iota
 	tokenRedir
+	tokenAmp
 )
 
 type token struct {
@@ -25,8 +26,9 @@ type Redirection struct {
 
 // Command represents a parsed single command with its arguments and redirections.
 type Command struct {
-	Args      []string
-	Redirects []Redirection
+	Args       []string
+	Redirects  []Redirection
+	Background bool
 }
 
 // tokenize splits a shell line into word and operator tokens while honoring quoting/escaping rules.
@@ -106,6 +108,9 @@ func tokenize(line string) []token {
 				i++
 			}
 			tokens = append(tokens, token{kind: tokenRedir, fd: fd, append: isAppend})
+		case '&':
+			flushWord()
+			tokens = append(tokens, token{kind: tokenAmp})
 		default:
 			cur.WriteByte(ch)
 			inToken = true
@@ -120,6 +125,10 @@ func tokenize(line string) []token {
 func ParseCommand(line string) Command {
 	tokens := tokenize(line)
 	var cmd Command
+	if len(tokens) > 0 && tokens[len(tokens)-1].kind == tokenAmp {
+		cmd.Background = true
+		tokens = tokens[:len(tokens)-1]
+	}
 	for i := 0; i < len(tokens); i++ {
 		tok := tokens[i]
 		if tok.kind == tokenRedir {
@@ -133,7 +142,9 @@ func ParseCommand(line string) Command {
 			}
 			continue
 		}
-		cmd.Args = append(cmd.Args, tok.text)
+		if tok.kind == tokenWord {
+			cmd.Args = append(cmd.Args, tok.text)
+		}
 	}
 	return cmd
 }
