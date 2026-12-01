@@ -192,3 +192,18 @@ func TestRunExternalProgram(t *testing.T) {
 		t.Fatalf("expected %q, got %q", expected, out)
 	}
 }
+
+func TestPwdBuiltin(t *testing.T) {
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _, code := runShell(t, "pwd\ntype pwd\nexit\n")
+	if code != 0 {
+		t.Fatalf("expected exit code 0, got %d", code)
+	}
+	expected := "$ " + wd + "\n$ pwd is a shell builtin\n$ "
+	if out != expected {
+		t.Fatalf("expected %q, got %q", expected, out)
+	}
+}

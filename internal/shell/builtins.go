@@ -3,6 +3,7 @@ package shell
 import (
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -14,6 +15,7 @@ func (s *Shell) initBuiltins() {
 		"exit": builtinExit,
 		"echo": builtinEcho,
 		"type": builtinType,
+		"pwd":  builtinPwd,
 	}
 }
 
@@ -49,4 +51,14 @@ func builtinType(s *Shell, args []string, out, errOut io.Writer) int {
 		exitCode = 1
 	}
 	return exitCode
+}
+
+func builtinPwd(s *Shell, args []string, out, errOut io.Writer) int {
+	wd, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintf(errOut, "pwd: %v\n", err)
+		return 1
+	}
+	fmt.Fprintln(out, wd)
+	return 0
 }
